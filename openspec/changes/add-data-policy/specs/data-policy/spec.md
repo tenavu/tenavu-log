@@ -65,19 +65,19 @@ The module SHALL ship the `uk` pack identical to the contract's `packs/uk.yaml` 
 - **WHEN** vector case `uk-nino-without-pack` runs
 - **THEN** the value is unchanged
 
-### Requirement: Classpath pack over a shipped one
-A classpath file `tenavu/packs/<name>.yaml` SHALL replace the shipped pack of that name. The engine SHALL warn once per loaded policy, naming the file's location.
+### Requirement: Shipped packs cannot be replaced
+A classpath file `tenavu/packs/<name>.yaml` with the name of a shipped pack SHALL fail the load, naming the file's location, whether or not `packs` names that pack.
 
 #### Scenario: Shadowed uk pack
-- **WHEN** `packs` has `uk`, the classpath holds `tenavu/packs/uk.yaml` and two values are masked
-- **THEN** only the file's names and detectors apply for `uk` and one warning names its location
+- **WHEN** the application or a dependency supplies `tenavu/packs/uk.yaml`
+- **THEN** loading fails naming the file's location
 
-#### Scenario: Broken shadow file
-- **WHEN** that file is invalid
-- **THEN** loading fails and the shipped pack is not used instead
+#### Scenario: Company rules beside uk
+- **WHEN** `packs` lists `uk` and a company pack with another name
+- **THEN** the rules of both apply
 
 ### Requirement: Unloadable policy
-Loading SHALL fail, naming the file, for a policy or pack that is missing, unreadable, invalid against its contract schema, or in an `extends` cycle. No partial policy SHALL be returned, and the file SHALL NOT be skipped or substituted (contract §2 "When masking fails", "How layers combine").
+Loading SHALL fail, naming the file, for a policy or pack that is missing, unreadable, invalid against its contract schema, or in an `extends` cycle. No partial policy SHALL be returned, and a failed file SHALL NOT be skipped (contract §2 "When masking fails", "How layers combine").
 
 #### Scenario: Missing company policy
 - **WHEN** `extends` names a policy that is not on the classpath

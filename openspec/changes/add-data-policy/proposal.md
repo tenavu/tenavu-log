@@ -47,14 +47,14 @@ None.
 - Q3: synchronous masking with a trigger-character pre-check.
 - Q4: floor and detectors on `body`, `exception.message`, `user.id` and top-level attributes, never `strict`; `user.id` redacted. Goes into the contract.
 - Q5: an invalid `tenavu.policy.mode` fails the load; an empty hash key counts as absent.
-- Q6: a classpath `tenavu/packs/uk.yaml` wins over the shipped pack, with one warning. Risk accepted.
+- Q6: a classpath file with the name of a shipped pack (`tenavu/packs/uk.yaml`) fails the load; the shipped pack cannot be replaced.
 - Q7: release and first publication are not in this change.
 
 No open question remains; spikes S1 and S2 are in `design.md`.
 
 ## Implicit requirements
 
-- **Errors and invalid input:** unloadable policy or invalid mode fails the load; masking failures fail closed.
+- **Errors and invalid input:** unloadable policy, invalid mode or a classpath file named as a shipped pack fails the load; masking failures fail closed.
 - **Limits:** at most 50 masked paths. Input size: carried to the log operation. No time budget for pack patterns (contract#3).
 - **Repetition and idempotency:** masking applies once and does not change the caller's input.
 - **Concurrency:** one loaded policy serves concurrent calls.
@@ -63,6 +63,6 @@ No open question remains; spikes S1 and S2 are in `design.md`.
 
 ## Documentation
 
-- Repository: `README.md` (what exists so far and the floor's limits), `docs/architecture.md`, `docs/adr/` (policy file location, synchronous masking, shadowed packs), `AGENTS.md` (Build and Test lines), `NOTICE`.
+- Repository: `README.md` (what exists so far and the floor's limits), `docs/architecture.md`, `docs/adr/` (policy file location, synchronous masking, shipped packs), `AGENTS.md` (Build and Test lines), `NOTICE`.
 - Vault `10-personal/projects/mulesoft/tenavu/`: evidence note for the spikes; `_index.md` status; ADR-003 gets a line for the contract change.
 - `tenavu-contract`: its own pull request with the two sentences of design.md D7 and D9.

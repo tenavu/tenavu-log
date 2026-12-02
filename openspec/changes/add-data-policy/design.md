@@ -31,7 +31,7 @@ The first code of the repository. Behaviour is the contract's; this covers how i
 
 Runtime validation of policy and pack files is therefore written by hand; a test feeds the same invalid fixtures to the schema validator and to the loader and requires both to reject them.
 
-**D4. Contract files are copied, with the commit recorded.** `uk.yaml` into main resources under `com/tenavu/log/packs/`, never `tenavu/packs/`, so that classpath order cannot decide which one loads; schemas and masking vectors into test resources; a file names the commit and a script compares the copies with it. Rejected: git submodule (clone friction); download at build time (network-dependent build).
+**D4. Contract files are copied, with the commit recorded.** `uk.yaml` into main resources (D9); schemas and masking vectors into test resources; a file names the commit and a script compares the copies with it. Rejected: git submodule (clone friction); download at build time (network-dependent build).
 
 **D5. Policy configuration (decided).** `tenavu/policy.yaml` on the classpath plus the contract's environment properties. Rejected: a global config element (a scope cannot receive it); an element for the operation and a file for the scope (one application could mask two ways). S1 and S2 confirm it works from an extension.
 
@@ -45,16 +45,17 @@ The audit release is `tenavu-audit`'s and is not built here. Still open in [cont
 
 **D8. Invalid environment values (decided).** An unknown mode fails the load; an empty hash key counts as absent. Rejected: failing on the empty key (an unset secret stops the application); ignoring a bad mode (`strictt` would run weaker than intended).
 
-**D9. Classpath pack over a shipped one (decided).** The classpath file wins, with one warning naming its location. Rejected: failing the load; keeping the shipped pack. **Accepted risk:** any jar on the classpath holding `tenavu/packs/uk.yaml` can drop the `uk` names and detectors; only the warning shows it. The floor is unaffected. The vectors run against the shipped pack.
+**D9. Shipped packs cannot be replaced (decided).** A classpath file named as a shipped pack fails the load. A company adds rules in a pack with another name, listed with `uk`. Rejected: the classpath file winning (it can drop the `uk` names and detectors); using the shipped one and ignoring the file (the company's rules vanish silently).
 
-Contract §2 "Country packs" says `uk` ships with the logger and is exactly `packs/uk.yaml`, and that a company pack lives at `tenavu/packs/<name>.yaml`; it says nothing about the same name in both. The shipped file stays exact, so there is no contradiction, but the family needs the rule. Proposed sentence:
+How the two are told apart: the shipped file lives at `com/tenavu/log/packs/uk.yaml`, which the engine reads through its own class and never through the application's lookup; it never ships anything under `tenavu/packs/`. So whatever the lookup finds at `tenavu/packs/<shipped name>.yaml` came from the application or a dependency.
 
-> A file at `tenavu/packs/<name>.yaml` on the classpath takes the place of the pack of that name that ships with a connector, and the connector warns once, naming the file's location; the conformance vectors run against the shipped pack.
+Contract §2 "Country packs" says `uk` ships with the logger and is exactly `packs/uk.yaml`, and that a company pack lives at `tenavu/packs/<name>.yaml`; it says nothing about the same name in both. Proposed sentence:
+
+> A pack that ships with a connector cannot be replaced: a file at `tenavu/packs/<name>.yaml` on the classpath with the name of a shipped pack is a pack that cannot be loaded, and the error names the file's location; a company adds its rules in a pack with another name, listed together with the shipped one.
 
 ## Risks / Trade-offs
 
 - S1 or S2 fails → D5 goes back to Bruno before the log operation.
-- A shadow pack can weaken `uk` masking (D9, accepted) → warning and README limit.
 - The floor is best effort (secrets held as text, glued PAN digits, data as keys) → listed in the README.
 - Pack patterns have no linear-time guarantee (contract#3) → documented.
 - Vectors cover little of layer merging, `allow` by path and doubles → own tests.
