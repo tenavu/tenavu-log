@@ -132,4 +132,23 @@ class OutsideContentTest {
     assertMasked(policy(""), map("app.object", Map.of("password", "x")), map("app.object", "[REDACTED]"),
         "app.object");
   }
+
+  @Test
+  @DisplayName("Card number as an envelope key")
+  void cardNumberAsAnEnvelopeKey() {
+    assertMasked(policy("mode: default"),
+        map("service.4111111111111111", "x", "severity_4111111111111111", "y", "service.name", "orders"),
+        map("service.name", "orders"));
+  }
+
+  @Test
+  @DisplayName("Object under an envelope key")
+  void objectUnderAnEnvelopeKey() {
+    assertMasked(policy("mode: default"),
+        map("service.name", map("password", "s3cret"), "severity_text", java.util.List.of("a@example.com"),
+            "tenavu.masked_fields", java.util.List.of("content.password")),
+        map("service.name", "[REDACTED]", "severity_text", "[REDACTED]",
+            "tenavu.masked_fields", java.util.List.of("content.password")),
+        "service.name", "severity_text");
+  }
 }

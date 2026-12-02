@@ -65,6 +65,13 @@ The module SHALL ship the `uk` pack identical to the contract's `packs/uk.yaml` 
 - **WHEN** vector case `uk-nino-without-pack` runs
 - **THEN** the value is unchanged
 
+### Requirement: Pack patterns do not repeat a group without bound
+A pack pattern with an unbounded repetition of a group or of a back reference SHALL fail the load, naming the file (contract §2 "Detectors": every repetition is bounded or over a single character class).
+
+#### Scenario: Unbounded repetition of a group
+- **WHEN** a listed pack has the pattern `(x+x+)+y`
+- **THEN** loading fails naming the file
+
 ### Requirement: Shipped packs cannot be replaced
 A shipped pack SHALL be read from the module's own resources, never from `tenavu/packs/`. A classpath file `tenavu/packs/<name>.yaml` with a shipped pack's name SHALL fail the load, whether or not a policy lists it, and so SHALL a listed company pack whose `name` is a shipped pack's name. The error SHALL name the file's classpath location.
 
@@ -137,7 +144,15 @@ The engine SHALL apply the floor and the detectors in effect to `body`, `excepti
 - **THEN** the address stays and the NINO is replaced
 
 ### Requirement: Envelope fields pass
-`timestamp`, `severity_*`, `trace_id`, `span_id`, `service.*`, `deployment.environment.name`, `tenavu.contract.version`, `tenavu.correlation_id`, `tenavu.masked_fields` and `tenavu.truncated` SHALL pass unchanged.
+`timestamp`, `severity_*`, `trace_id`, `span_id`, `service.*`, `deployment.environment.name`, `tenavu.contract.version`, `tenavu.correlation_id`, `tenavu.masked_fields` and `tenavu.truncated` SHALL pass unchanged when the key passes the floor and the value is a single value (`tenavu.masked_fields` may be a list). An attribute whose key a floor detector would change SHALL be removed, whatever its prefix. An object, list or array under any other of these keys SHALL become `[REDACTED]`.
+
+#### Scenario: Card number as an envelope key
+- **WHEN** a key starting with `service.` or `severity_` holds a card number
+- **THEN** the attribute is removed and its key is not returned as a path
+
+#### Scenario: Object under an envelope key
+- **WHEN** `service.name` holds a map with a `password`
+- **THEN** its value is `[REDACTED]` and `service.name` is returned as a path
 
 #### Scenario: Envelope fields untouched
 - **WHEN** each of those fields holds text that a detector matches
@@ -212,6 +227,10 @@ The engine SHALL implement contract §2 "When masking fails" for values, keys an
 #### Scenario: Unsupported type
 - **WHEN** a map holds an object of a type that is not accepted
 - **THEN** that value becomes `[REDACTED]` and the rest is masked normally
+
+#### Scenario: Unreadable attributes
+- **WHEN** the map of top-level attributes is null or throws while it is read
+- **THEN** the result is `[REDACTED]`, nothing is thrown and no log message holds a value
 
 ### Requirement: Caller data and concurrency
 The engine SHALL mask synchronously in the calling thread and SHALL NOT change the objects it is given. One loaded policy SHALL be safe for concurrent calls.

@@ -301,6 +301,9 @@ final class PolicyLoader {
     } catch (PatternSyntaxException e) {
       throw file.invalid("regex of " + id + " does not compile: " + e.getDescription());
     }
+    if (Repetitions.unboundedOverAGroup(regex)) {
+      throw file.invalid("regex of " + id + " has an unbounded repetition of a group");
+    }
     Predicate<String> check = match -> true;
     if (detector.containsKey("checksum")) {
       check = checksum(file, file.object(detector.get("checksum"), "checksum"));

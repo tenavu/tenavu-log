@@ -7,6 +7,8 @@ package com.tenavu.log.policy;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -25,8 +27,10 @@ import java.util.stream.Stream;
 
 final class VectorRunner {
 
-  static final ObjectMapper JSON = new ObjectMapper()
-      .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+  static final ObjectMapper JSON = JsonMapper.builder()
+      .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+      .configure(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES, false)
+      .build();
 
   /** Cases executed per file name, and one line per mismatch. */
   record Report(Map<String, Integer> executed, List<String> failures) {
@@ -103,9 +107,9 @@ final class VectorRunner {
     expected.get("masked_fields").forEach(p -> expectedPaths.add(p.asText()));
     ObjectNode wanted = expected.deepCopy();
     wanted.remove("masked_fields");
-    // Numbers are equal by value: the engine writes every number as a BigDecimal.
+    // A number keeps its digits, trailing zeros included; only its Java type may differ.
     Comparator<JsonNode> numbers = (a, b) -> a.isNumber() && b.isNumber()
-        ? a.decimalValue().compareTo(b.decimalValue())
+        ? a.decimalValue().toPlainString().compareTo(b.decimalValue().toPlainString())
         : Optional.of(a).filter(b::equals).map(x -> 0).orElse(1);
     if (!wanted.equals(numbers, actual)) {
       failures.add(id + ": expected " + wanted + " but was " + actual);

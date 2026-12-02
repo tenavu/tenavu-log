@@ -85,6 +85,19 @@ class ContractVectorsTest {
   }
 
   @Test
+  void aLostTrailingZeroFails() throws IOException {
+    Path altered = Files.createDirectories(work.resolve("zero-vectors"));
+    Files.writeString(altered.resolve("zero.json"), """
+        {"cases": [{"id": "trailing-zero", "input": {"content": {"amount": 1.5}},
+          "expected": {"content": {"amount": 1.50}, "masked_fields": []}}]}
+        """);
+
+    List<String> failures = VectorRunner.run(altered, work.resolve("zero")).failures();
+
+    assertEquals(2, failures.size(), failures.toString());
+  }
+
+  @Test
   @DisplayName("Floor cannot be lowered")
   void floorCannotBeLowered() {
     assertPass("floor-allow-does-not-exempt-floor", "floor-cannot-be-lowered", "floor-company-cannot-be-lowered");

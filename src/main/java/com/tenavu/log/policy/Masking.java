@@ -46,9 +46,10 @@ final class Masking {
   private static final Object REMOVED = new Object();
 
   private static final String USER_ID = "user.id";
+  private static final String MASKED_FIELDS = "tenavu.masked_fields";
   private static final Set<String> ENVELOPE = Set.of(
       "timestamp", "trace_id", "span_id", "deployment.environment.name", "tenavu.contract.version",
-      "tenavu.correlation_id", "tenavu.masked_fields", "tenavu.truncated");
+      "tenavu.correlation_id", MASKED_FIELDS, "tenavu.truncated");
   private static final List<String> ENVELOPE_PREFIXES = List.of("severity_", "service.");
 
   private final Rules rules;
@@ -262,19 +263,30 @@ final class Masking {
   // ---- values outside content and payload ----
 
   Masked attributes(Map<String, ?> attributes) {
+    try {
+      return result(topLevel(attributes));
+    } catch (RuntimeException | StackOverflowError error) {
+      // The map itself cannot be read: nothing of it can be returned.
+      LOG.warn("Masking failed on the attributes with {}: all are redacted", error.getClass().getName());
+      return new Masked(REDACTED, List.of());
+    }
+  }
+
+  private Map<String, Object> topLevel(Map<?, ?> attributes) {
     Map<String, Object> out = new LinkedHashMap<>();
-    for (Map.Entry<String, ?> entry : attributes.entrySet()) {
-      String key = entry.getKey();
+    for (Map.Entry<?, ?> entry : attributes.entrySet()) {
+      // A key that is not a string cannot be checked; it is dropped like one the floor changes.
+      if (!(entry.getKey() instanceof String key)) {
+        continue;
+      }
       Object value = entry.getValue();
-      if (key == null) {
+      // A key the floor would change is dropped with its value, and the key is not recorded.
+      // This comes first: no envelope prefix lets a card number or a secret through in a key.
+      if (!unchangedByFloor(key)) {
         continue;
       }
       if (ENVELOPE.contains(key) || ENVELOPE_PREFIXES.stream().anyMatch(key::startsWith)) {
-        out.put(key, value);
-        continue;
-      }
-      // A key the floor would change is dropped with its value, and the key is not recorded.
-      if (!unchangedByFloor(key)) {
+        out.put(key, envelope(key, value));
         continue;
       }
       if (Names.isFloor(key)) {
@@ -288,7 +300,18 @@ final class Masking {
       }
       out.put(key, guarded(key, () -> attribute(value, key)));
     }
-    return result(out);
+    return out;
+  }
+
+  /** An envelope field is one value; only the list of masked paths is a list. */
+  private Object envelope(String key, Object value) {
+    boolean container = value instanceof Map<?, ?> || value instanceof Iterable<?>
+        || (value != null && value.getClass().isArray());
+    if (!container || (key.equals(MASKED_FIELDS) && value instanceof List<?>)) {
+      return value;
+    }
+    paths.add(key);
+    return REDACTED;
   }
 
   private boolean unchangedByFloor(String key) {

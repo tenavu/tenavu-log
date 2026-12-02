@@ -192,4 +192,36 @@ class EngineInputTest {
       threads.shutdownNow();
     }
   }
+
+  @Test
+  @DisplayName("Unreadable attributes")
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  void attributesThatCannotBeReadNeverThrow() {
+    Map<String, Object> broken = new java.util.AbstractMap<>() {
+      @Override
+      public java.util.Set<java.util.Map.Entry<String, Object>> entrySet() {
+        throw new IllegalStateException("boom 4111111111111111");
+      }
+    };
+    CapturingLogs.MESSAGES.clear();
+
+    assertEquals("[REDACTED]", policy.maskAttributes(broken).value());
+    assertEquals("[REDACTED]", policy.maskAttributes(null).value());
+    assertFalse(String.join(" ", CapturingLogs.MESSAGES).contains("4111111111111111"));
+
+    java.util.Map raw = new java.util.LinkedHashMap();
+    raw.put(42, "x");
+    raw.put("ok", "fine");
+    assertEquals(java.util.Map.of("ok", "fine"), policy.maskAttributes(raw).value());
+  }
+
+  @Test
+  void jsonOverTheParserLimitsIsRedactedWhole() {
+    String number = "1".repeat(1006);
+
+    Masked masked = policy.maskJson(Section.CONTENT, "{\"ok\":\"fine\",\"n\":" + number + "}");
+
+    assertEquals("[REDACTED]", masked.value());
+    assertEquals(java.util.List.of("content"), masked.paths());
+  }
 }

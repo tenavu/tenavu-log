@@ -56,9 +56,15 @@ Also in this engine:
 - Two keys of one object that mask to the same text collide, and the later value wins (open in
   [tenavu-contract#3](https://github.com/tenavu/tenavu-contract/issues/3)).
 - Only the types above are accepted; anything else, a structure that contains itself or is deeper
-  than 256 levels, and a number over 1000 digits become `"[REDACTED]"`.
-- There is no limit on input size and no time budget for pack patterns yet.
+  than 256 levels, and a number over 1000 digits become `"[REDACTED]"`. In maps only that value is
+  lost; `maskJson` redacts the whole text when a number is over 1000 digits or the nesting is over
+  1000 levels (the JSON reader's limits).
+- There is no limit on input size and no time budget for pack patterns. A pattern that repeats a
+  group without bound (`(…)+`, `(…){2,}`) stops the load, but a bounded one can still backtrack
+  for a long time: review the patterns of a company pack as code.
 - Top-level attribute keys are returned as given; the engine does not validate them.
+- The contract lets every `service.*` and `severity_*` value pass: do not put application data
+  under those prefixes.
 
 ## Build
 

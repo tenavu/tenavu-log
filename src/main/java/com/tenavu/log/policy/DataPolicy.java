@@ -63,7 +63,8 @@ public final class DataPolicy {
 
   /**
    * Masks the top-level values of an event (everything but {@code content} and {@code payload}),
-   * by key. Envelope fields pass; {@code user.id} is always redacted.
+   * by key. Envelope fields pass; {@code user.id} is always redacted. The value is a map, or
+   * {@code "[REDACTED]"} when the given map cannot be read.
    */
   public Masked maskAttributes(Map<String, ?> attributes) {
     return new Masking(rules, text).attributes(attributes);

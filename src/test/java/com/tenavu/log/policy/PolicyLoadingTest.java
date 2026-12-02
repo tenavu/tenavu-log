@@ -216,4 +216,28 @@ class PolicyLoadingTest {
       return schema.validate(VectorRunner.JSON.valueToTree(parsed)).isEmpty();
     }
   }
+
+  @ParameterizedTest
+  @DisplayName("Unbounded repetition of a group")
+  @org.junit.jupiter.params.provider.ValueSource(strings = {
+      "(x+x+)+y", "(?:ab)*c", "(a|b){2,}", "((a)b)++", "(?:[)]a)+?", "(a)\\1+"})
+  void unboundedRepetitionOfAGroup(String regex) {
+    PolicyException error = failure(packWithRegex(root, regex));
+
+    assertNames(error, "tenavu/packs/acme-uk.yaml");
+    assertNames(error, "unbounded");
+  }
+
+  @ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = {
+      "(?:ab){1,20}", "x+(?:y){3}", "[)]+", "\\)+", "\\Q)+\\E", "\\p{L}{2,}", "[a-z&&[^)]]*", "(?:a)?b*"})
+  void boundedOrSingleClassRepetitionLoads(String regex) {
+    assertDoesNotThrow(() -> packWithRegex(root, regex).load());
+  }
+
+  private static Fixture packWithRegex(Path directory, String regex) {
+    return new Fixture(directory)
+        .pack("acme-uk", "acme-uk", "detectors:\n  - { id: x, class: personal, regex: '" + regex + "' }\n")
+        .policy("packs: [acme-uk]");
+  }
 }
