@@ -2,7 +2,8 @@
  * Finds a pack pattern that repeats a group without bound. Why: the contract requires every
  * repetition to be bounded or over a single character class, and such a pattern can keep the
  * caller's thread busy for minutes. It does not find every slow pattern: bounded repetitions
- * can still backtrack badly.
+ * can still backtrack badly. Comments mode is rejected too: under it, spaces and comments
+ * may stand between a group and its repetition, and the check would not see it.
  */
 package com.tenavu.log.policy;
 
@@ -14,9 +15,13 @@ final class Repetitions {
   private static final Pattern UNBOUNDED = Pattern.compile("[*+]|\\{[0-9]+,\\}");
   private static final Pattern BACK_REFERENCE = Pattern.compile("[1-9][0-9]*|k<[^>]*>");
 
+  /** A flag group that turns {@code x} on; flags after a {@code -} are turned off. */
+  private static final Pattern COMMENTS_ON = Pattern.compile("\\(\\?[a-wyzA-Z]*x");
+
   private Repetitions() {
   }
 
+  /** Also true for a pattern that turns comments mode on. */
   static boolean unboundedOverAGroup(String regex) {
     int classDepth = 0;
     for (int i = 0; i < regex.length(); i++) {
@@ -37,6 +42,9 @@ final class Repetitions {
         classDepth++;
       } else if (c == ']' && classDepth > 0) {
         classDepth--;
+      } else if (c == '(' && classDepth == 0
+          && COMMENTS_ON.matcher(regex).region(i, regex.length()).lookingAt()) {
+        return true;
       } else if (c == ')' && classDepth == 0 && unboundedAt(regex, i + 1)) {
         return true;
       }

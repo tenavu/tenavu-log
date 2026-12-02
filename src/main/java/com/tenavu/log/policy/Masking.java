@@ -303,12 +303,18 @@ final class Masking {
     return out;
   }
 
-  /** An envelope field is one value; only the list of masked paths is a list. */
+  /** An envelope field is one value of an accepted type; only the masked paths are a list. */
   private Object envelope(String key, Object value) {
-    boolean container = value instanceof Map<?, ?> || value instanceof Iterable<?>
-        || (value != null && value.getClass().isArray());
-    if (!container || (key.equals(MASKED_FIELDS) && value instanceof List<?>)) {
+    if (value == null || value instanceof String || value instanceof Boolean) {
       return value;
+    }
+    BigDecimal number = exact(value);
+    if (number != null) {
+      return number;
+    }
+    if (key.equals(MASKED_FIELDS) && value instanceof List<?> list
+        && list.stream().allMatch(item -> item instanceof String)) {
+      return new ArrayList<>(list);
     }
     paths.add(key);
     return REDACTED;

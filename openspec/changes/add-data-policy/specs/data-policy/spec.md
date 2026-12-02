@@ -66,7 +66,7 @@ The module SHALL ship the `uk` pack identical to the contract's `packs/uk.yaml` 
 - **THEN** the value is unchanged
 
 ### Requirement: Pack patterns do not repeat a group without bound
-A pack pattern with an unbounded repetition of a group or of a back reference SHALL fail the load, naming the file (contract §2 "Detectors": every repetition is bounded or over a single character class).
+A pack pattern with an unbounded repetition of a group or of a back reference, or one that turns on comments mode (`(?x)`), SHALL fail the load, naming the file (contract §2 "Detectors": every repetition is bounded or over a single character class).
 
 #### Scenario: Unbounded repetition of a group
 - **WHEN** a listed pack has the pattern `(x+x+)+y`
@@ -144,7 +144,14 @@ The engine SHALL apply the floor and the detectors in effect to `body`, `excepti
 - **THEN** the address stays and the NINO is replaced
 
 ### Requirement: Envelope fields pass
-`timestamp`, `severity_*`, `trace_id`, `span_id`, `service.*`, `deployment.environment.name`, `tenavu.contract.version`, `tenavu.correlation_id`, `tenavu.masked_fields` and `tenavu.truncated` SHALL pass unchanged when the key passes the floor and the value is a single value (`tenavu.masked_fields` may be a list). An attribute whose key a floor detector would change SHALL be removed, whatever its prefix. An object, list or array under any other of these keys SHALL become `[REDACTED]`.
+`timestamp`, `severity_*`, `trace_id`, `span_id`, `service.*`, `deployment.environment.name`, `tenavu.contract.version`, `tenavu.correlation_id`, `tenavu.masked_fields` and `tenavu.truncated` SHALL pass unchanged when their value is a single value ("Envelope keys and values").
+
+#### Scenario: Envelope fields untouched
+- **WHEN** each of those fields holds text that a detector matches
+- **THEN** all pass unchanged and no path is returned
+
+### Requirement: Envelope keys and values
+An attribute whose key a floor detector would change SHALL be removed, whatever its prefix. Under an envelope key, a single value is a string, a boolean, null or a number read exactly; any other value SHALL become `[REDACTED]`, except a list of strings in `tenavu.masked_fields`.
 
 #### Scenario: Card number as an envelope key
 - **WHEN** a key starting with `service.` or `severity_` holds a card number
@@ -153,10 +160,6 @@ The engine SHALL apply the floor and the detectors in effect to `body`, `excepti
 #### Scenario: Object under an envelope key
 - **WHEN** `service.name` holds a map with a `password`
 - **THEN** its value is `[REDACTED]` and `service.name` is returned as a path
-
-#### Scenario: Envelope fields untouched
-- **WHEN** each of those fields holds text that a detector matches
-- **THEN** all pass unchanged and no path is returned
 
 ### Requirement: No allow-list or field rules outside content and payload
 On those values `strict` mode, `allow`, `fields` rules and the names of a pack or policy SHALL NOT apply. The floor's names SHALL apply to an attribute's key.

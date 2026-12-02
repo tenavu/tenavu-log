@@ -302,7 +302,7 @@ final class PolicyLoader {
       throw file.invalid("regex of " + id + " does not compile: " + e.getDescription());
     }
     if (Repetitions.unboundedOverAGroup(regex)) {
-      throw file.invalid("regex of " + id + " has an unbounded repetition of a group");
+      throw file.invalid("regex of " + id + " has an unbounded repetition of a group, or turns on comments mode");
     }
     Predicate<String> check = match -> true;
     if (detector.containsKey("checksum")) {

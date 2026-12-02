@@ -60,7 +60,7 @@ Also in this engine:
   lost; `maskJson` redacts the whole text when a number is over 1000 digits or the nesting is over
   1000 levels (the JSON reader's limits).
 - There is no limit on input size and no time budget for pack patterns. A pattern that repeats a
-  group without bound (`(…)+`, `(…){2,}`) stops the load, but a bounded one can still backtrack
+  group without bound (`(…)+`, `(…){2,}`) or turns on comments mode (`(?x)`) stops the load, but a bounded one can still backtrack
   for a long time: review the patterns of a company pack as code.
 - Top-level attribute keys are returned as given; the engine does not validate them.
 - The contract lets every `service.*` and `severity_*` value pass: do not put application data

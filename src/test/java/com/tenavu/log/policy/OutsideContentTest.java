@@ -151,4 +151,29 @@ class OutsideContentTest {
             "tenavu.masked_fields", java.util.List.of("content.password")),
         "service.name", "severity_text");
   }
+
+  @Test
+  void onlySingleValuesOfAcceptedTypesPassUnderEnvelopeKeys() {
+    Object custom = new Object();
+    assertMasked(policy("mode: default"),
+        map("service.config", custom, "service.opt", java.util.Optional.of("s3cret"),
+            "service.sb", new StringBuilder("Bearer abcdefghijklmnop"), "severity_number", 9,
+            "tenavu.truncated", true, "tenavu.masked_fields",
+            java.util.List.of(map("password", "s3cret"))),
+        map("service.config", "[REDACTED]", "service.opt", "[REDACTED]", "service.sb", "[REDACTED]",
+            "severity_number", new BigDecimal(9), "tenavu.truncated", true,
+            "tenavu.masked_fields", "[REDACTED]"),
+        "service.config", "service.opt", "service.sb", "tenavu.masked_fields");
+  }
+
+  @Test
+  void theListOfMaskedPathsIsCopied() {
+    java.util.List<String> given = new java.util.ArrayList<>(java.util.List.of("content.password"));
+
+    Object returned = ((Map<?, ?>) policy("mode: default")
+        .maskAttributes(map("tenavu.masked_fields", given)).value()).get("tenavu.masked_fields");
+
+    org.junit.jupiter.api.Assertions.assertEquals(given, returned);
+    org.junit.jupiter.api.Assertions.assertNotSame(given, returned);
+  }
 }

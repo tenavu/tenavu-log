@@ -220,7 +220,8 @@ class PolicyLoadingTest {
   @ParameterizedTest
   @DisplayName("Unbounded repetition of a group")
   @org.junit.jupiter.params.provider.ValueSource(strings = {
-      "(x+x+)+y", "(?:ab)*c", "(a|b){2,}", "((a)b)++", "(?:[)]a)+?", "(a)\\1+"})
+      "(x+x+)+y", "(?:ab)*c", "(a|b){2,}", "((a)b)++", "(?:[)]a)+?", "(a)\\1+",
+      "(?x)((x+) +) +y", "(?x)(x+x+) +y", "(?x)#[\\n(x+x+)+y", "(?x:(x+x+) +)y", "(?ix)ab"})
   void unboundedRepetitionOfAGroup(String regex) {
     PolicyException error = failure(packWithRegex(root, regex));
 
@@ -230,7 +231,7 @@ class PolicyLoadingTest {
 
   @ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(strings = {
-      "(?:ab){1,20}", "x+(?:y){3}", "[)]+", "\\)+", "\\Q)+\\E", "\\p{L}{2,}", "[a-z&&[^)]]*", "(?:a)?b*"})
+      "(?:ab){1,20}", "x+(?:y){3}", "[)]+", "\\)+", "\\Q)+\\E", "\\p{L}{2,}", "[a-z&&[^)]]*", "(?:a)?b*", "(?i)ab", "(?-x)a b", "[(?x]+", "\\(?x"})
   void boundedOrSingleClassRepetitionLoads(String regex) {
     assertDoesNotThrow(() -> packWithRegex(root, regex).load());
   }
