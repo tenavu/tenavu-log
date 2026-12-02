@@ -66,15 +66,34 @@ The module SHALL ship the `uk` pack identical to the contract's `packs/uk.yaml` 
 - **THEN** the value is unchanged
 
 ### Requirement: Shipped packs cannot be replaced
-A classpath file `tenavu/packs/<name>.yaml` with the name of a shipped pack SHALL fail the load, naming the file's location, whether or not `packs` names that pack.
+A shipped pack SHALL be read from the module's own resources, never from `tenavu/packs/`. A classpath file `tenavu/packs/<name>.yaml` with a shipped pack's name SHALL fail the load, whether or not a policy lists it, and so SHALL a listed company pack whose `name` is a shipped pack's name. The error SHALL name the file's classpath location.
+
+#### Scenario: Shipped pack from the module
+- **WHEN** `packs` lists `uk` and the application's classpath has no `tenavu/` file for it
+- **THEN** the shipped `uk` rules apply
 
 #### Scenario: Shadowed uk pack
-- **WHEN** the application or a dependency supplies `tenavu/packs/uk.yaml`
+- **WHEN** the application or a dependency supplies `tenavu/packs/uk.yaml`, listed in `packs` or not
+- **THEN** loading fails naming the file's location
+
+#### Scenario: Company pack named as a shipped pack
+- **WHEN** a listed `tenavu/packs/acme-uk.yaml` has `name: uk`
 - **THEN** loading fails naming the file's location
 
 #### Scenario: Company rules beside uk
 - **WHEN** `packs` lists `uk` and a company pack with another name
 - **THEN** the rules of both apply
+
+### Requirement: Company pack names
+A pack name without `-` is reserved for packs that ship with tenavu (contract §2 "Country packs"). A listed company pack without a `-` in its listed name or in its `name` SHALL fail the load, naming the pack.
+
+#### Scenario: Company pack without a hyphen
+- **WHEN** `packs` lists a company pack `acme`, or a listed `acme-uk` file has `name: acme`
+- **THEN** loading fails naming the pack
+
+#### Scenario: Unlisted pack without a hyphen
+- **WHEN** the classpath has `tenavu/packs/acme.yaml` and no policy lists it
+- **THEN** loading succeeds and its rules do not apply
 
 ### Requirement: Unloadable policy
 Loading SHALL fail, naming the file, for a policy or pack that is missing, unreadable, invalid against its contract schema, or in an `extends` cycle. No partial policy SHALL be returned, and a failed file SHALL NOT be skipped (contract §2 "When masking fails", "How layers combine").
@@ -103,19 +122,67 @@ A `tenavu.policy.mode` that is neither `default` nor `strict` SHALL fail the loa
 - **THEN** values are redacted and one warning is logged
 
 ### Requirement: Values outside content and payload
-On `body`, `exception.message`, `user.id` and top-level attributes, the engine SHALL apply the floor and the detectors in effect, and SHALL NOT apply `strict` mode. `user.id` SHALL be `[REDACTED]`.
-
-#### Scenario: Strict mode and body
-- **WHEN** the mode is `strict` and `body` is text with an e-mail address
-- **THEN** only the address is replaced and `body` is returned as a masked path
+The engine SHALL apply the floor and the detectors in effect to `body`, `exception.message`, `exception.stacktrace`, `user.id` and every other top-level attribute, whoever fills it (contract §2 "Values outside `content` and `payload`").
 
 #### Scenario: Secret in an attribute
 - **WHEN** a top-level attribute value holds a Bearer token
 - **THEN** the token is replaced and the attribute's key is returned as a masked path
 
+#### Scenario: Stack trace
+- **WHEN** `exception.stacktrace` holds a card number
+- **THEN** it is reduced to its last four digits
+
+#### Scenario: Detectors in effect
+- **WHEN** a policy turns `email` off and `uk` on, and `body` holds an e-mail address and a NINO
+- **THEN** the address stays and the NINO is replaced
+
+### Requirement: Envelope fields pass
+`timestamp`, `severity_*`, `trace_id`, `span_id`, `service.*`, `deployment.environment.name`, `tenavu.contract.version`, `tenavu.correlation_id`, `tenavu.masked_fields` and `tenavu.truncated` SHALL pass unchanged.
+
+#### Scenario: Envelope fields untouched
+- **WHEN** each of those fields holds text that a detector matches
+- **THEN** all pass unchanged and no path is returned
+
+### Requirement: No allow-list or field rules outside content and payload
+On those values `strict` mode, `allow`, `fields` rules and the names of a pack or policy SHALL NOT apply. The floor's names SHALL apply to an attribute's key.
+
+#### Scenario: Strict mode and body
+- **WHEN** the mode is `strict` and `body` is text with an e-mail address
+- **THEN** only the address is replaced and `body` is returned as a masked path
+
+#### Scenario: Rules and allow ignored
+- **WHEN** an attribute `postcode` is named by `uk` and a `fields` rule, and an allowed attribute holds an e-mail
+- **THEN** `postcode` passes and the e-mail is replaced
+
+#### Scenario: Floor name as a key
+- **WHEN** a top-level attribute is named `password`
+- **THEN** it is removed and `password` is returned as a masked path
+
+### Requirement: User id
+`user.id` SHALL be `[REDACTED]` whatever the mode and the `personal` action, never hashed or removed, and its path SHALL be returned.
+
 #### Scenario: User id
-- **WHEN** `user.id` is masked, whatever the mode
-- **THEN** it is `[REDACTED]`
+- **WHEN** `user.id` is masked in `default` or `strict` mode
+- **THEN** it is `[REDACTED]` and `user.id` is returned as a masked path
+
+#### Scenario: User id under hash
+- **WHEN** the `personal` action is `hash` with a key, or `remove`
+- **THEN** `user.id` is still `[REDACTED]`
+
+### Requirement: Array attributes and attribute keys
+Each element of an array attribute SHALL be masked as a value; an array with a masked number SHALL become `"[REDACTED]"` whole; the path returned SHALL be the attribute's key. A top-level attribute whose key a floor detector would change SHALL be removed and its key SHALL NOT be returned.
+
+#### Scenario: Array attribute
+- **WHEN** one element of a string array holds an e-mail address
+- **THEN** only that element changes and the key is returned once
+
+#### Scenario: Number in an array
+- **WHEN** a number array holds a card number
+- **THEN** the whole attribute is `"[REDACTED]"`
+
+#### Scenario: Card number as a key
+- **WHEN** a top-level attribute's key is a card number
+- **THEN** the attribute is removed and no path holds the number
 
 ### Requirement: Input forms
 The engine SHALL accept a value as JSON text or as Java maps, lists, strings, numbers, booleans and nulls, and mask both by structure, reading numbers as contract §2 states.

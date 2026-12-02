@@ -2,7 +2,7 @@ All tests are JUnit unit tests under `src/test/java/` under package `com.tenavu.
 
 ## 1. Contract and spikes
 
-- [ ] 1.1 Pull request in `tenavu-contract` with the sentences of D7 and D9; Bruno approves. **Blocks 3.5 and the shipped-pack rule in 3.3.** Verify: merged, `scripts/check.py` passes, design.md names the new commit, the copies of 2.2 are re-pinned to it and the spec cites the new text.
+- [x] 1.1 Pull request in `tenavu-contract` with the rules of D7 and D9; Bruno approves. **Blocks 3.5 and the shipped-pack rule in 3.3.** Verify: merged (#4, `5a53061`), `scripts/check.py` passes, design.md names the new commit and the spec cites the new text; 2.2 pins its copies to it.
 - [ ] 1.2 Spikes S1 and S2. Verify: result, command and log in a vault evidence note; design.md updated; a failure goes back to Bruno (D5).
 
 ## 2. Module and contract files
@@ -14,9 +14,9 @@ All tests are JUnit unit tests under `src/test/java/` under package `com.tenavu.
 
 - [ ] 3.1 Vector runner `ContractVectorsTest`: "All vectors pass" (compares files and case counts with what ran), "A case does not match" (altered fixture fails with its id). Verify: `mvn test`; it fails until 3.2 to 3.4 are done.
 - [ ] 3.2 Floor, detectors, rules and modes. `ContractVectorsTest`: "Floor cannot be lowered", "Match that fails its check", "Pack not turned on". `MaskingTest`: "Pre-check changes nothing" (one test per condition), "Hash without a key warns once", "Allow by path". Verify: `mvn test`.
-- [ ] 3.3 Loading, layers and packs. `PolicyLayersTest`: "Application policy file", "No application policy", "Property without a policy", "Diamond extends", "Company pack", "Company rules beside uk", "Misspelt mode", "Empty hash key". `PolicyLoadingTest`: "Shadowed uk pack" (after 1.1), "Missing company policy", "Invalid file" (also rejected by the schema, D3), "Cycle". Verify: `mvn test`, and `jar tf` of the built artifact lists `com/tenavu/log/packs/uk.yaml` and nothing under `tenavu/packs/` (D9).
+- [ ] 3.3 Loading, layers and packs. `PolicyLayersTest`: "Application policy file", "No application policy", "Property without a policy", "Diamond extends", "Company pack", "Shipped pack from the module", "Company rules beside uk", "Unlisted pack without a hyphen", "Misspelt mode", "Empty hash key". `PolicyLoadingTest`: "Shadowed uk pack", "Company pack named as a shipped pack", "Company pack without a hyphen", "Missing company policy", "Invalid file" (also rejected by the schema, D3), "Cycle". Verify: `mvn test`, and `jar tf` of the built artifact lists `com/tenavu/log/packs/uk.yaml` and nothing under `tenavu/packs/` (D9).
 - [ ] 3.4 Inputs, results and failures. `EngineInputTest`: "Same data, both forms", "Number that cannot be read exactly", "More than 50 paths", "Malformed JSON", "Unsupported type", "Complete on return", "Input after masking", "Concurrent calls". Verify: `mvn clean verify`.
-- [ ] 3.5 Values outside content and payload (needs 1.1). `OutsideContentTest`: "Strict mode and body", "Secret in an attribute", "User id". Verify: `mvn clean verify`.
+- [ ] 3.5 Values outside content and payload (needs 1.1). `OutsideContentTest`: "Secret in an attribute", "Stack trace", "Detectors in effect", "Envelope fields untouched", "Strict mode and body", "Rules and allow ignored", "Floor name as a key", "User id", "User id under hash", "Array attribute", "Number in an array", "Card number as a key". Verify: `mvn clean verify`.
 
 ## 4. Documentation
 

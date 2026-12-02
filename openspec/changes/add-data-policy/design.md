@@ -37,11 +37,9 @@ Runtime validation of policy and pack files is therefore written by hand; a test
 
 **D6. Where masking runs (decided).** Synchronous in the caller's thread, skipping a detector only when a character it cannot match without is absent, proven by a test per condition. Rejected: executor or appender masking (same CPU; queue, loss and ordering to design; unmasked values held in memory; a returned result needs it anyway). Measure again with replacement and layers.
 
-**D7. Values outside `content` and `payload` (decided; contract first).** Floor and detectors, never `strict`; `user.id` redacted. Rejected: `strict` redacting them, which blanks every message. Proposed sentence for contract §2, with the matching bullet of "What the floor does not cover" updated:
+**D7. Values outside `content` and `payload` (decided; in the contract).** Floor and detectors, never `strict`; `user.id` redacted. Rejected: `strict` redacting them, which blanks every message. The rules are contract §2 "Values outside `content` and `payload`" at `5a53061`. The engine takes those values as one map of key to value, so the caller (the log operation) passes whatever it puts at the top level and the engine skips the envelope fields.
 
-> **Values outside `content` and `payload`.** On `body`, `exception.message`, `user.id` and the top-level attributes the application supplies, the floor and the detectors in effect (neutral and pack) apply, and `strict` mode never does; `user.id` is `[REDACTED]`, except where section 4 lets the audit policy release it.
-
-The audit release is `tenavu-audit`'s and is not built here. Still open in [contract#3](https://github.com/tenavu/tenavu-contract/issues/3) and not settled by this: whether a floor name matches a dotted attribute key whole or by its last segment, and what `fields` rules, `allow` and envelope fields do. This change adds no behaviour for them.
+Still open in [contract#3](https://github.com/tenavu/tenavu-contract/issues/3): object keys in `strict` mode and the other gaps it lists. This change adds no behaviour for them.
 
 **D8. Invalid environment values (decided).** An unknown mode fails the load; an empty hash key counts as absent. Rejected: failing on the empty key (an unset secret stops the application); ignoring a bad mode (`strictt` would run weaker than intended).
 
@@ -49,9 +47,7 @@ The audit release is `tenavu-audit`'s and is not built here. Still open in [cont
 
 How the two are told apart: the shipped file lives at `com/tenavu/log/packs/uk.yaml`, which the engine reads through its own class and never through the application's lookup; it never ships anything under `tenavu/packs/`. So whatever the lookup finds at `tenavu/packs/<shipped name>.yaml` came from the application or a dependency.
 
-Contract §2 "Country packs" says `uk` ships with the logger and is exactly `packs/uk.yaml`, and that a company pack lives at `tenavu/packs/<name>.yaml`; it says nothing about the same name in both. Proposed sentence:
-
-> A pack that ships with a connector cannot be replaced: a file at `tenavu/packs/<name>.yaml` on the classpath with the name of a shipped pack is a pack that cannot be loaded, and the error names the file's location; a company adds its rules in a pack with another name, listed together with the shipped one.
+The rules are contract §2 "Country packs" at `5a53061`, including: a listed company pack whose `name` is a shipped pack's name stops the load, and a pack name without `-` is reserved for shipped packs, so a listed company pack without one stops it too. Both the listed name and the file's `name` need the `-`; the contract does not require the two to be equal, so the engine does not either. The pack schema allows a name without `-`: that rule is the loader's, not the schema's.
 
 ## Risks / Trade-offs
 
