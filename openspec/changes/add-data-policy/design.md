@@ -4,10 +4,10 @@ The first code of the repository. Behaviour is the contract's; this covers how i
 
 **Measured** (spike of 2026-12-02: Java 17.0.21, Apple M5, one thread, simplified PAN scanner, detection only): 0.76 to 0.79 ms of CPU for 7168 bytes (about 9 MB/s), linear, 7 to 8 ms for 64 KB, no pathological case for the core detectors.
 
-**To verify in a spike** (a throwaway extension on a 4.9 LTS runtime; they confirm the policy file decision (D5)):
+**Spikes (done 2026-12-02,** a throwaway extension on the MUnit embedded container, Mule EE 4.9.24; commands and log in the vault note `spikes-s1-s2-tenavu-log-2026-12-02`):
 
-- S1: from a Mule extension, reading `tenavu/*.yaml` from the application's classpath (a company jar included) and application properties, including a secure `tenavu.policy.hash_key`.
-- S2: failing the deployment when loading fails, also in an application that uses only a scope. A scope [cannot depend on or receive a Configuration](https://docs.mulesoft.com/mule-sdk/latest/scopes) (documented).
+- S1, partly. From the extension, the application's own `tenavu/*.yaml` and its properties are readable at initialisation. Files of a company jar are **not** visible to the extension's class loader: only through the runtime's internal `MuleContext.getExecutionClassLoader()`, or when the application declares the jar in `sharedLibraries`. A secure property resolves only with the `secure::` prefix.
+- S2, yes. An `InitialisationException` from the operations class fails the deployment, also with only a scope and no configuration (not run for an unreferenced sub-flow, which cannot execute).
 
 ## Goals / Non-Goals
 
@@ -33,7 +33,7 @@ Runtime validation of policy and pack files is therefore written by hand; a test
 
 **D4. Contract files are copied, with the commit recorded.** `uk.yaml` into main resources (D9); schemas and masking vectors into test resources; a file names the commit and a script compares the copies with it. Rejected: git submodule (clone friction); download at build time (network-dependent build).
 
-**D5. Policy configuration (decided).** `tenavu/policy.yaml` on the classpath plus the contract's environment properties. Rejected: a global config element (a scope cannot receive it); an element for the operation and a file for the scope (one application could mask two ways). S1 and S2 confirm it works from an extension.
+**D5. Policy configuration (decided).** `tenavu/policy.yaml` on the classpath plus the contract's environment properties. Rejected: a global config element (a scope cannot receive it); an element for the operation and a file for the scope (one application could mask two ways). S1 and S2 hold except for company jars: **how the extension reaches them goes to the owner before the log operation** (open question below). The engine takes a resource lookup, so this change does not depend on the answer.
 
 **D6. Where masking runs (decided).** Synchronous in the caller's thread, skipping a detector only when a character it cannot match without is absent, proven by a test per condition. Rejected: executor or appender masking (same CPU; queue, loss and ordering to design; unmasked values held in memory; a returned result needs it anyway). Measure again with replacement and layers.
 
@@ -51,7 +51,7 @@ The rules are contract §2 "Country packs" at `5a53061`, including: a listed com
 
 ## Risks / Trade-offs
 
-- S1 or S2 fails → D5 goes back to Bruno before the log operation.
+- S1 partly failed (company jars) → D5 goes back to Bruno before the log operation.
 - The floor is best effort (secrets held as text, glued PAN digits, data as keys) → listed in the README.
 - Pack patterns have no linear-time guarantee (contract#3) → documented.
 - Vectors cover little of layer merging, `allow` by path and doubles → own tests.
@@ -62,4 +62,4 @@ Nothing published: rollback is a revert.
 
 ## Open Questions
 
-None for this change.
+None blocks this change. For the log operation: read company files through the application class loader (no application configuration; internal runtime API) or require the jar in `sharedLibraries` (public mechanism; a file in a jar not shared is not seen). Recommendation: the application class loader.

@@ -3,7 +3,7 @@ All tests are JUnit unit tests under `src/test/java/` under package `com.tenavu.
 ## 1. Contract and spikes
 
 - [x] 1.1 Pull request in `tenavu-contract` with the rules of D7 and D9; Bruno approves. **Blocks 3.5 and the shipped-pack rule in 3.3.** Verify: merged (#4, `5a53061`), `scripts/check.py` passes, design.md names the new commit and the spec cites the new text; 2.2 pins its copies to it.
-- [ ] 1.2 Spikes S1 and S2. Verify: result, command and log in a vault evidence note; design.md updated; a failure goes back to Bruno (D5).
+- [x] 1.2 Spikes S1 and S2. Verify: result, command and log in a vault evidence note; design.md updated; a failure goes back to Bruno (D5).
 
 ## 2. Module and contract files
 
