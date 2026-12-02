@@ -1,0 +1,8 @@
+tenavu-log
+Copyright 2026 Bruno Souza
+
+Licensed under the Apache License, Version 2.0.
+
+src/main/resources/com/tenavu/log/packs/uk.yaml and the files under
+src/test/resources/contract/ are copies from tenavu-contract
+(https://github.com/tenavu/tenavu-contract), Apache-2.0.
