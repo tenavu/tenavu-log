@@ -17,8 +17,9 @@ Approver: brunosouzas
 Docs: README.md, docs/, AGENTS.md; external: brain vault 10-personal/projects/mulesoft/tenavu/
 Article: none
 
-- Build: not applicable until the first change adds the module
-- Test: `openspec validate --all --strict`
+- Build: `mvn clean verify` (Java 17, Maven 3.9)
+- Test: `mvn clean verify` and `openspec validate --all --strict`; after moving the contract pin,
+  `scripts/contract-files.sh check <tenavu-contract checkout>`
 - Run locally: not applicable
 - Deliver and verify: not applicable until the release workflow exists
 

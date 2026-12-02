@@ -155,8 +155,8 @@ On those values `strict` mode, `allow`, `fields` rules and the names of a pack o
 - **THEN** `postcode` passes and the e-mail is replaced
 
 #### Scenario: Floor name as a key
-- **WHEN** a top-level attribute is named `password`
-- **THEN** it is removed and `password` is returned as a masked path
+- **WHEN** a top-level attribute is named `client.secret`
+- **THEN** it is removed and `client.secret` is returned as a masked path
 
 ### Requirement: User id
 `user.id` SHALL be `[REDACTED]` whatever the mode and the `personal` action, never hashed or removed, and its path SHALL be returned.
