@@ -36,7 +36,11 @@ The engine SHALL implement contract §2 "Classes", "Names", "Which rule wins", "
 - **THEN** only the value at that path is exempt
 
 ### Requirement: Policy layers
-The engine SHALL implement contract §2 "Layers" and "How layers combine". Without an application policy, the contract's defaults SHALL apply with the environment properties still applied over them.
+The engine SHALL implement contract §2 "Layers" and "How layers combine". The application policy SHALL be read from `tenavu/policy.yaml` on the classpath. Without that file, the contract's defaults SHALL apply with the environment properties still applied over them.
+
+#### Scenario: Application policy file
+- **WHEN** `tenavu/policy.yaml` on the classpath sets `strict` mode
+- **THEN** values are masked in strict mode
 
 #### Scenario: No application policy
 - **WHEN** there is no application policy and no property
@@ -51,7 +55,7 @@ The engine SHALL implement contract §2 "Layers" and "How layers combine". Witho
 - **THEN** the third is applied once, at its first position
 
 ### Requirement: Country packs
-The module SHALL ship the `uk` pack identical to the contract's `packs/uk.yaml`, and SHALL load another pack that a policy names from `tenavu/packs/<name>.yaml` on the given classpath (contract §2 "Country packs").
+The module SHALL ship the `uk` pack identical to the contract's `packs/uk.yaml` and load named packs as contract §2 "Country packs" states, from `tenavu/packs/<name>.yaml` on the classpath.
 
 #### Scenario: Company pack
 - **WHEN** `packs` names a pack present on the classpath
@@ -61,8 +65,19 @@ The module SHALL ship the `uk` pack identical to the contract's `packs/uk.yaml`,
 - **WHEN** vector case `uk-nino-without-pack` runs
 - **THEN** the value is unchanged
 
+### Requirement: Classpath pack over a shipped one
+A classpath file `tenavu/packs/<name>.yaml` SHALL replace the shipped pack of that name. The engine SHALL warn once per loaded policy, naming the file's location.
+
+#### Scenario: Shadowed uk pack
+- **WHEN** `packs` has `uk`, the classpath holds `tenavu/packs/uk.yaml` and two values are masked
+- **THEN** only the file's names and detectors apply for `uk` and one warning names its location
+
+#### Scenario: Broken shadow file
+- **WHEN** that file is invalid
+- **THEN** loading fails and the shipped pack is not used instead
+
 ### Requirement: Unloadable policy
-Loading SHALL fail, naming the file, for a policy or pack that is missing, unreadable, invalid against its contract schema, or in an `extends` cycle. No partial or weaker policy SHALL be returned (contract §2 "When masking fails", "How layers combine").
+Loading SHALL fail, naming the file, for a policy or pack that is missing, unreadable, invalid against its contract schema, or in an `extends` cycle. No partial policy SHALL be returned, and the file SHALL NOT be skipped or substituted (contract §2 "When masking fails", "How layers combine").
 
 #### Scenario: Missing company policy
 - **WHEN** `extends` names a policy that is not on the classpath
@@ -75,6 +90,32 @@ Loading SHALL fail, naming the file, for a policy or pack that is missing, unrea
 #### Scenario: Cycle
 - **WHEN** two company policies extend each other
 - **THEN** loading fails
+
+### Requirement: Environment property values
+A `tenavu.policy.mode` that is neither `default` nor `strict` SHALL fail the load, naming the property. An empty `tenavu.policy.hash_key` SHALL count as absent.
+
+#### Scenario: Misspelt mode
+- **WHEN** `tenavu.policy.mode` is `strictt`
+- **THEN** loading fails naming the property
+
+#### Scenario: Empty hash key
+- **WHEN** the key is empty and a policy asks for `hash`
+- **THEN** values are redacted and one warning is logged
+
+### Requirement: Values outside content and payload
+On `body`, `exception.message`, `user.id` and top-level attributes, the engine SHALL apply the floor and the detectors in effect, and SHALL NOT apply `strict` mode. `user.id` SHALL be `[REDACTED]`.
+
+#### Scenario: Strict mode and body
+- **WHEN** the mode is `strict` and `body` is text with an e-mail address
+- **THEN** only the address is replaced and `body` is returned as a masked path
+
+#### Scenario: Secret in an attribute
+- **WHEN** a top-level attribute value holds a Bearer token
+- **THEN** the token is replaced and the attribute's key is returned as a masked path
+
+#### Scenario: User id
+- **WHEN** `user.id` is masked, whatever the mode
+- **THEN** it is `[REDACTED]`
 
 ### Requirement: Input forms
 The engine SHALL accept a value as JSON text or as Java maps, lists, strings, numbers, booleans and nulls, and mask both by structure, reading numbers as contract §2 states.
@@ -106,7 +147,11 @@ The engine SHALL implement contract §2 "When masking fails" for values, keys an
 - **THEN** that value becomes `[REDACTED]` and the rest is masked normally
 
 ### Requirement: Caller data and concurrency
-The engine SHALL NOT change the objects it is given, and one loaded policy SHALL be safe for concurrent calls.
+The engine SHALL mask synchronously in the calling thread and SHALL NOT change the objects it is given. One loaded policy SHALL be safe for concurrent calls.
+
+#### Scenario: Complete on return
+- **WHEN** a masking call returns
+- **THEN** the result is fully masked and the work ran on the caller's thread
 
 #### Scenario: Input after masking
 - **WHEN** a map with a secret is masked
@@ -121,7 +166,7 @@ The build SHALL run every masking vector of a pinned `tenavu-contract` commit. A
 
 #### Scenario: All vectors pass
 - **WHEN** the tests run
-- **THEN** every case of every `vectors/masking/` file is executed and matches
+- **THEN** every case of every `vectors/masking/` file is executed against the shipped packs and matches
 
 #### Scenario: A case does not match
 - **WHEN** an expected value differs from the output

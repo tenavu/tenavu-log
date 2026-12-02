@@ -6,7 +6,7 @@ Every event tenavu-log writes must pass the contract's data policy first, so the
 
 ## What Changes
 
-- The repository's first Maven module: `com.tenavu`, Apache-2.0, Java 17.
+- The repository's first Maven module: `com.tenavu:tenavu-log-connector`, package `com.tenavu.log`, Apache-2.0, Java 17.
 - The `data-policy` capability in plain Java (no Mule types): the contract §2 floor, detectors, rules, modes, layers and the `uk` pack.
 - The contract's masking vectors run in the tests, from a pinned commit.
 
@@ -17,6 +17,7 @@ Every event tenavu-log writes must pass the contract's data policy first, so the
 - Any Mule extension, XML name or runtime behaviour, apart from a throwaway extension for spikes S1 and S2.
 - `tenavu-errors` (including the error table and error vectors, §3) and `tenavu-audit` (§4).
 - OTLP export.
+- Release workflow and first publication to Maven Central: their own change.
 - Closing the gaps in contract §2 "What the floor does not cover" and [tenavu-contract#3](https://github.com/tenavu/tenavu-contract/issues/3).
 
 ## Carried to later changes
@@ -36,26 +37,24 @@ None.
 ## Impact
 
 - First `pom.xml`, Java package and test suite; `AGENTS.md` Build and Test lines.
-- Q4 may need a pull request to `tenavu-contract` first.
+- Needs a separate pull request in `tenavu-contract` (design.md, D7) before the code that depends on it.
 - Nothing is published and there are no consumers.
 
-## Open questions for Bruno
+## Decisions (Bruno, 2026-12-02)
 
-Alternatives are in `design.md`.
+- Q1: artifact `com.tenavu:tenavu-log-connector`, Java package `com.tenavu.log`.
+- Q2: application policy in the classpath file `tenavu/policy.yaml`, plus the contract's environment properties.
+- Q3: synchronous masking with a trigger-character pre-check.
+- Q4: floor and detectors on `body`, `exception.message`, `user.id` and top-level attributes, never `strict`; `user.id` redacted. Goes into the contract.
+- Q5: an invalid `tenavu.policy.mode` fails the load; an empty hash key counts as absent.
+- Q6: a classpath `tenavu/packs/uk.yaml` wins over the shipped pack, with one warning. Risk accepted.
+- Q7: release and first publication are not in this change.
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q1 | Maven artifactId and Java package | `com.tenavu:tenavu-log`, `com.tenavu.log` |
-| Q2 | How does an application configure its policy? | A fixed classpath file `tenavu/policy.yaml` plus the contract's environment properties |
-| Q3 | Masking synchronous or asynchronous? | Synchronous, with a trigger-character pre-check |
-| Q4 | How are `body`, `exception.message`, `user.id` and top-level attributes masked, notably in `strict`? | Floor and detectors, never `strict`; `user.id` redacted; written into the contract |
-| Q5 | Invalid environment property: `tenavu.policy.mode` such as `strictt`, or an empty `tenavu.policy.hash_key` | A bad mode fails the load; an empty key counts as absent (redact, warn once) |
-| Q6 | A company file `tenavu/packs/uk.yaml` that shadows the shipped `uk` pack | Fail the load naming it, so the shipped pack cannot be silently weakened |
-| Q7 | Does the release workflow and first publication belong to this change? | No: its own change, once the log operation exists |
+No open question remains; spikes S1 and S2 are in `design.md`.
 
 ## Implicit requirements
 
-- **Errors and invalid input:** unloadable policy fails the load; masking failures fail closed. Invalid environment properties: Q5.
+- **Errors and invalid input:** unloadable policy or invalid mode fails the load; masking failures fail closed.
 - **Limits:** at most 50 masked paths. Input size: carried to the log operation. No time budget for pack patterns (contract#3).
 - **Repetition and idempotency:** masking applies once and does not change the caller's input.
 - **Concurrency:** one loaded policy serves concurrent calls.
@@ -64,6 +63,6 @@ Alternatives are in `design.md`.
 
 ## Documentation
 
-- Repository: `README.md` (what exists so far and the floor's limits), `docs/architecture.md`, `docs/adr/` (Q2, Q3), `AGENTS.md` (Build and Test lines), `NOTICE`.
-- Vault `10-personal/projects/mulesoft/tenavu/`: evidence note for the spikes; `_index.md` status; ADR-003 gets a line if the contract changes.
-- `tenavu-contract`: its own pull request if Q4 or another answer changes it.
+- Repository: `README.md` (what exists so far and the floor's limits), `docs/architecture.md`, `docs/adr/` (policy file location, synchronous masking, shadowed packs), `AGENTS.md` (Build and Test lines), `NOTICE`.
+- Vault `10-personal/projects/mulesoft/tenavu/`: evidence note for the spikes; `_index.md` status; ADR-003 gets a line for the contract change.
+- `tenavu-contract`: its own pull request with the two sentences of design.md D7 and D9.
