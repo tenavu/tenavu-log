@@ -38,7 +38,7 @@ Mule adds it to a scope that passes a result through. It is kept and specified. 
 
 ### The scope's fields go into the event builder
 
-`LogEvent.Fields` gets the duration and the scope's error type, so they are masked, validated, ordered and sized with the rest, and a caller's entry with the same key is left out. `tenavu.duration_ms` is never dropped by the size limit.
+`LogEvent.Fields` gets the duration and the scope's error type, so they are masked, validated, ordered and sized with the rest, and a caller's entry with the same key is left out. `Fields` also says that the event is the scope's, so a caller's `error.type` and `tenavu.duration_ms` are left out whether or not the scope has a value of its own, on both events and on success. `tenavu.duration_ms` is never dropped by the size limit.
 
 ### Time
 
@@ -46,7 +46,7 @@ Mule adds it to a scope that passes a result through. It is kept and specified. 
 
 ### Parameters once
 
-The values the SDK evaluated are kept for both events; an `attributes` map is copied then, so a later change by the call does not show.
+The values the SDK evaluated are kept for both events; an `attributes` map is copied then, so a later change by the call does not show. `OutboundCall` makes that copy and guards it as the event is guarded: a map that cannot be read gives the existing `attributes`/`unreadable` warning, events without the attributes, and the chain still runs.
 
 ## Risks / Trade-offs
 

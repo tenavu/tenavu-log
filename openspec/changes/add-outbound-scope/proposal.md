@@ -31,7 +31,8 @@ A Mule application that wants to log an outbound call writes a logger before it,
 ## Out of scope
 
 - Logging `content` or `payload` in the scope: use `tenavu-log:log` inside or around it.
-- Filling `http.*`, `url.*`, `exception.*` or `tenavu.outcome` from the call or its error; the caller passes what it knows in `attributes`.
+- Filling `http.*`, `url.*` or `exception.*` from the call or its error. The caller passes what it knows before the call in `attributes`, so the scope's events never carry a field of the response, such as its status code.
+- `tenavu.outcome`: the scope has no parameter for it and `attributes` cannot hold `tenavu.*`.
 - Separate messages, levels or attributes for the two events.
 - Retries, timeouts or error mapping.
 - `trace_id` and `span_id`; metrics.
