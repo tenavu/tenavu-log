@@ -53,8 +53,9 @@ Each has the answer the spec is written with; gate 1 settles them.
 1. The scope is named `log-request`. Alternative: `outbound-call`.
 2. Parameters are `level`, `message`, `eventName`, `processStage`, `attributes`, evaluated once before the call and used by both events. Without `message` the bodies are `Request started` and `Request finished` (or `Request failed`). Alternative: separate parameters for the end event.
 3. A failed call writes `AFTER_REQUEST` at `ERROR`, even when the flow later handles the error. Alternative: `WARN`.
-4. `tenavu.duration_ms` stays in contract 1.0, a draft with nothing published. Alternative: contract 1.1, and events say `1.1`.
+4. `tenavu.duration_ms` stays in contract 1.0, a draft with nothing published. Alternative: contract 1.1 (its section 5 makes an optional field a minor version), and events say `1.1`.
 5. No CloudHub check for this change: it adds no new way of reaching the runtime; MUnit on CE 4.9.0 covers it. Alternative: one throwaway deployment with the trial.
+6. An `error.type` the caller puts in `attributes` is dropped from both events of the scope. Alternative: keep it on `BEFORE_REQUEST` and on success.
 
 ## Documentation
 

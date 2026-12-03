@@ -7,11 +7,12 @@
 
 ## 2. Event
 
-- [ ] 2.1 Duration and the scope's error type in the event builder: "Caller sends the same keys", "Error description", "Event cannot be built": `LogEventTest` (unit), each event checked against the pinned schema.
+- [ ] 2.1 Duration and the scope's error type in the event builder: "Caller sends the same keys", "Caller's error type on success": `LogEventTest` (unit), each event checked against the pinned schema.
+- [ ] 2.2 `OutboundCall`: "Concurrent executions", "Error without a Mule type", "Event cannot be built": `OutboundCallTest` (unit, fake chain and callback).
 
 ## 3. Scope
 
-- [ ] 3.1 The scope in `LogOperations`. "Names in the schema": `SchemaIT` (integration). "Successful call", "Retried call", "Delayed call", "Concurrent executions", "Connector error", "Error description", "Default messages", "Caller's fields", "Expression that fails", "Caller sends the same keys", "Result passes through", "Null result", "Event cannot be built": `log-request-test-suite.xml` (MUnit, integration); `EmittedLineIT` validates every line written.
+- [ ] 3.1 The scope in `LogOperations`. "Names in the schema": `SchemaIT` (integration). "Successful call", "Retried call", "Delayed call", "Connector error", "Error description", "Default messages", "Caller's fields", "Expression that fails", "Caller sends the same keys", "Result passes through", "Target", "Null result": `log-request-test-suite.xml` (MUnit, integration); `EmittedLineIT` validates every line written.
 - [ ] 3.2 "Level disabled", "Level disabled and the call fails": `log-request-test-suite.xml`, with the test logger at `INFO`.
 
 ## 4. Documentation and checks
