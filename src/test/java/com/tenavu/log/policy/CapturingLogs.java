@@ -22,6 +22,11 @@ public final class CapturingLogs implements SLF4JServiceProvider {
 
   static final List<String> MESSAGES = new CopyOnWriteArrayList<>();
 
+  /** What was logged, for the tests outside this package. */
+  public static List<String> messages() {
+    return MESSAGES;
+  }
+
   private static final class Capture extends LegacyAbstractLogger {
 
     private static final long serialVersionUID = 1L;

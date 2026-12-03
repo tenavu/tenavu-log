@@ -7,6 +7,7 @@ package com.tenavu.log.policy;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.core.util.JsonRecyclerPools;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -18,7 +19,10 @@ import java.util.Map;
 /** One JSON value, with every number as a {@link BigDecimal}. */
 final class JsonInput {
 
-  private static final JsonFactory FACTORY = new JsonFactory();
+  // No buffer recycling: Jackson's default keeps buffers on the runtime's shared threads,
+  // which would hold the application's classes after a redeploy.
+  private static final JsonFactory FACTORY =
+      JsonFactory.builder().recyclerPool(JsonRecyclerPools.nonRecyclingPool()).build();
 
   private JsonInput() {
   }

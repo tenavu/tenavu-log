@@ -1,46 +1,75 @@
 # Architecture
 
-What exists today: one Maven module, `com.tenavu:tenavu-log-connector`, a plain jar holding the
-data policy engine. It has no Mule types and is not yet a Mule extension.
+One Maven module, `com.tenavu:tenavu-log-connector`, packaged as a Mule extension (Java SDK,
+minimum runtime 4.9, Java 17). It holds the operations and the data policy engine, which has no
+Mule types.
 
 ## Context
 
 ```mermaid
 flowchart LR
-  app["Mule application<br/>tenavu/*.yaml, properties"]
-  connector["tenavu-log<br/>data policy engine"]
+  app["Mule application<br/>flows, tenavu/*.yaml, properties"]
+  connector["tenavu-log<br/>operations and data policy engine"]
   company["Company jar<br/>policies and packs"]
   contract["tenavu-contract<br/>schemas, vectors, uk pack"]
-  logs["log4j2<br/>(later change)"]
+  logs["Application's log4j2<br/>logger tenavu.log"]
+  app -- "log, log-to-target" --> connector
   app -- "policy and properties" --> connector
   company -- "extends, packs" --> connector
   contract -. "pinned copies" .-> connector
-  connector -. "masked event" .-> logs
+  connector -- "one masked JSON line" --> logs
 ```
 
-Dotted lines are not run-time calls of today: the copies are made at development time, and writing
-the event is the next change.
+The dotted line is not a run-time call: the copies are made at development time.
 
 ## Main flow
 
+At deployment, each operation element reads the properties; the first one loads the policy:
+
 ```mermaid
 sequenceDiagram
-  participant C as Caller
+  participant R as Mule runtime
+  participant O as LogOperations
+  participant P as Policies
   participant D as DataPolicy
-  participant L as PolicyLoader
-  participant M as Masking
-  participant T as TextMasker
-  C->>D: load(classpath, properties)
-  D->>L: load()
-  L-->>D: Rules (or PolicyException)
-  C->>D: mask(section, value)
-  D->>M: one instance per call
-  M->>T: each string, number and key
-  T-->>M: masked text
-  M-->>C: Masked(value, paths)
+  R->>O: initialise()
+  O->>P: of(application class loader, properties)
+  P->>D: load() (first time only)
+  D-->>P: policy (or PolicyException: the deployment fails)
+```
+
+On each call:
+
+```mermaid
+sequenceDiagram
+  participant F as Flow
+  participant O as LogOperations
+  participant E as LogEvent
+  participant C as ContentReader
+  participant D as DataPolicy
+  participant L as logger tenavu.log
+  F->>O: log(message, content, ...)
+  O->>O: level enabled? (log stops here if not)
+  O->>E: line(context, level, fields)
+  E->>D: maskAttributes(body, flow name, fields, attributes)
+  E->>C: read(content), read(payload)
+  C->>D: maskJson or mask
+  E-->>O: one line, at most 7168 bytes if it can be
+  O->>L: write at level
 ```
 
 ## Module map
+
+`src/main/java/com/tenavu/log/`:
+
+| File | What it does |
+|---|---|
+| `TenavuLogExtension` | the public names |
+| `LogOperations` | `log` and `log-to-target`, initialisation, once-only warnings |
+| `LogEvent` | builds the event: key checks, one masking pass, schema rules, size, JSON |
+| `ContentReader` | reads `content` and `payload` by media type; leaves streams as they were |
+| `Policies` | one loaded policy per application; the names of the hash key |
+| `Severity`, `Warnings` | levels; where warnings go |
 
 `src/main/java/com/tenavu/log/policy/`:
 
@@ -57,18 +86,28 @@ sequenceDiagram
 
 `src/main/resources/com/tenavu/log/packs/uk.yaml` is the shipped pack.
 
+## Tests
+
+| Level | Where | Shows |
+|---|---|---|
+| unit (JUnit) | `src/test/java` | the engine, the contract's vectors, the event |
+| MUnit | `src/test/munit` | the operations in a runtime: media types, streams, targets, the log |
+| integration (failsafe) | `*IT` | the names in the XML schema; every written line against the event schema |
+| applications (invoker) | `src/it` | a company jar, failed deployments, a secure property (EE only, profile `ee-it`) |
+
 ## Sources of truth and limits
 
-- Behaviour: the [contract](https://github.com/tenavu/tenavu-contract/blob/7ea0aac/docs/contract.md)
-  section 2 and `openspec/`. The `uk` pack, the schemas and the masking and pack vectors are copied at a
-  pinned commit; the vectors run in the tests.
-- One loaded policy is immutable and shared; per-call state lives in `Masking`.
-- Limits of the masking itself: [README](../README.md#what-the-floor-does-not-cover).
-- Open: how a Mule extension reaches files of a company jar. The extension's own class loader
-  does not see them ([ADR 1](adr/0001-policy-on-the-classpath.md)).
+- Behaviour: the [contract](https://github.com/tenavu/tenavu-contract/blob/eba2377/docs/contract.md)
+  sections 1 and 2 and `openspec/`. The `uk` pack, the schemas and the masking and pack vectors are
+  copied at a pinned commit; the vectors run in the tests.
+- One loaded policy is immutable and shared; per-call state lives in `Masking` and `LogEvent`.
+- Company files are read through an internal runtime API (ADR 1).
+- Limits: [README](../README.md#limits) and
+  [what the floor does not cover](../README.md#what-the-floor-does-not-cover).
 
 ## Decisions
 
-- [ADR 1](adr/0001-policy-on-the-classpath.md): the policy is a file on the classpath, not a Mule configuration element.
+- [ADR 1](adr/0001-policy-on-the-classpath.md): the policy is a file on the classpath, read through the application's class loader.
 - [ADR 2](adr/0002-synchronous-masking.md): masking runs in the caller's thread, with a cheap pre-check.
 - [ADR 3](adr/0003-shipped-packs-cannot-be-replaced.md): a shipped pack cannot be replaced.
+- [ADR 4](adr/0004-two-operations.md): two operations, `log` and `log-to-target`.
