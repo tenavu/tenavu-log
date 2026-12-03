@@ -338,7 +338,7 @@
   <profiles>
     <!--
       mvn clean verify -Pee-it adds the applications that need MULE_EE. They need credentials
-      for MuleSoft's EE repository in the user's settings (server id mule-ee).
+      for MuleSoft's EE repository in the user's settings (server id mule-ee-repository).
     -->
     <profile>
       <id>ee-it</id>

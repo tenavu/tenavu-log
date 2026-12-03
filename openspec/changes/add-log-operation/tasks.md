@@ -14,7 +14,7 @@
 
 ## 3. Policy
 
-- [ ] 3.1 "Company policy from a jar", "Several operations", "Secure property", "No key": `src/it/company-policy` and `src/it/secure-key` (invoker, e2e). The company project also shows that the extension's own class loader does not see the jar's file, and its verify script looks for the policy log line.
+- [x] 3.1 "Company policy from a jar", "Several operations", "Secure property", "No key": `src/it/company-policy` and `src/it/secure-key` (invoker, e2e). The company project also shows that the extension's own class loader does not see the jar's file, and its verify script looks for the policy log line.
 - [x] 3.2 "No environment", "Misspelt property", "Invalid policy": `src/it/fail-no-environment`, `src/it/fail-payload-property`, `src/it/fail-invalid-policy` (invoker, e2e).
 
 ## 4. Verification and documentation

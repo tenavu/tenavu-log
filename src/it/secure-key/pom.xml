@@ -2,7 +2,7 @@
 <!--
   Secure property: the hash key set only in a secure properties file. No tenavu.payload.enabled.
   The secure properties module requires MULE_EE, and the EE runtime comes from MuleSoft's
-  private repository: it needs credentials in the user's settings (server id mule-ee). The
+  private repository: it needs credentials in the user's settings (server id mule-ee-repository). The
   default build leaves this project out; run it with: mvn clean verify -Pee-it
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -86,7 +86,7 @@
       <url>https://repository.mulesoft.org/releases/</url>
     </repository>
     <repository>
-      <id>mule-ee</id>
+      <id>mule-ee-repository</id>
       <url>https://repository.mulesoft.org/nexus-ee/content/repositories/releases-ee/</url>
     </repository>
   </repositories>

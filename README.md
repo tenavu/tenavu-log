@@ -193,7 +193,7 @@ applications of `src/it` against the installed connector (it installs the snapsh
 applications of `src/it`, into the local repository).
 
 `src/it/secure-key` needs MULE_EE, whose runtime comes from MuleSoft's private repository. With
-credentials for it in the Maven settings (server id `mule-ee`):
+credentials for it in the Maven settings (server id `mule-ee-repository`):
 
 ```bash
 mvn clean verify -Pee-it
