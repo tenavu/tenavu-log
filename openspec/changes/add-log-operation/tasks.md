@@ -2,8 +2,8 @@
 
 ## 1. Contract
 
-- [ ] 1.1 `tenavu-contract` names `tenavu.environment.name` and `tenavu.service.version` and says when `trace_id`/`span_id` are written (its own pull request, merged first). Verify: its `scripts/check.py`.
-- [ ] 1.2 Move the pin to that commit. Verify: `scripts/contract-files.sh check <tenavu-contract>`.
+- [x] 1.1 `tenavu-contract` names `tenavu.environment.name` and `tenavu.service.version` and says when `trace_id`/`span_id` are written (its own pull request, merged first). Verify: its `scripts/check.py`.
+- [x] 1.2 Move the pin to that commit. Verify: `scripts/contract-files.sh check <tenavu-contract>`.
 
 ## 2. Extension
 
