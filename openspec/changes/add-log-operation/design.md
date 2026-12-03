@@ -2,7 +2,7 @@
 
 ## Context
 
-Measured in a throwaway extension on 2026-12-03 (Mule CE 4.9.0 and EE 4.9.24, MUnit embedded; brain vault, tenavu evidence): `initialise()` runs once per operation element; an operation that returns a value replaces the payload without `target` and a void one has no `target`; a Java value given to an `InputStream` parameter arrives serialised; a `Map` parameter turns decimals into `double`; `trace_id` and `span_id` are not in the MDC.
+Measured in a throwaway extension on 2026-12-03 (Mule CE 4.9.0 and EE 4.9.24, MUnit embedded; brain vault, `10-personal/projects/mulesoft/tenavu/evidence/spike-extensao-tenavu-log-2026-12-03.md`): `initialise()` runs once per operation element; an operation that returns a value replaces the payload without `target` and a void one has no `target`; a Java value given to an `InputStream` parameter arrives serialised; a `Map` parameter turns decimals into `double`; `trace_id` and `span_id` are not in the MDC.
 
 ## Goals / Non-Goals
 
@@ -17,11 +17,21 @@ Measured in a throwaway extension on 2026-12-03 (Mule CE 4.9.0 and EE 4.9.24, MU
 
 ### One policy per application
 
-`initialise()` runs per element, so the loaded policy is cached by application class loader, with a weak key. Rejected: loading per element (the policy's one-time warnings would repeat) and a configuration element (ADR 1).
+`initialise()` runs per element, so the loaded policy is cached by application class loader: loading is atomic per key, the key is weak and the value does not refer to it. Rejected: loading per element (the policy's one-time warnings would repeat) and a configuration element (ADR 1).
+
+### Names
+
+Namespace set explicitly (`http://tenavu.com/schema/mule/tenavu-log`), so a mulesoft.org one is not published by default. `level` and `tracePoint` are strings, not enums, so a bad value is the operation's to handle. `attributes` keeps the OpenTelemetry word, although a Mule message has attributes too.
 
 ### Parameter types
 
-`content` and `payload` are `TypedValue<Object>`, not `@Content` (an omitted content parameter would take the payload) and not `InputStream` (Java values arrive serialised). A stream is read by its media type: JSON to `maskJson`, `text/*` as a string, anything else `[REDACTED]`. `attributes` is a `Map`: a decimal with more than 15 significant digits arrives as a `double` and the engine redacts it.
+`content` and `payload` are `TypedValue<Object>`, not `@Content` (an omitted content parameter would take the payload) and not `InputStream` (Java values arrive serialised). The media type decides before the Java class, with its charset: JSON and `+json` to `maskJson`, `application/java` to `mask`, `text/plain` as a string, anything else `[REDACTED]`. A JSON or text source is read up to 1 MiB: past the 7168-byte event it would be dropped anyway, after a parse on the flow's thread.
+
+`attributes` is a `Map`: Mule hands decimals over as `double`, so a long decimal can arrive already rounded (`0.10000000000000000000001` became `0.1` in the spike). The README says to pass exact numbers as strings.
+
+### One masking pass over the top level
+
+`message`, the flow name, the four optional fields and the attributes go together through `maskAttributes`; keys are checked before it and values against the schema after it. Warnings name a key only when `maskAttributes` leaves it unchanged as a `body`.
 
 ### Context
 
@@ -29,12 +39,17 @@ Correlation id from `CorrelationInfo`, flow name from `ComponentLocation.getRoot
 
 ### Build
 
-No parent POM: `mule-extensions-maven-plugin` with the annotation processor, the `Target-Java-Release-Version` manifest entry and `mule.version` 4.9.0. Public repositories only. MUnit suites in `src/test/munit` run on CE 4.9.0 with MUnit 3.4.0 (3.7.1 fails there).
+No parent POM: `mule-extensions-maven-plugin` with the annotation processor, the `Target-Java-Release-Version` manifest entry and `mule.version` 4.9.0. Public repositories only. Three levels of tests, all in `mvn clean verify`:
+
+- MUnit suites in `src/test/munit`, on CE 4.9.0 with MUnit 3.4.0, writing `tenavu.log` to a file;
+- a failsafe test that validates each line of that file against the pinned schema;
+- `maven-invoker-plugin` projects in `src/it`, real applications against the installed connector: the company jar (a module of its own there), the secure key, and each failed deployment (`invoker.buildResult=failure`, a verify script that looks for the file or property name). Rejected: a test jar in the module's own classpath, which does not have the application's isolation, and a manual run.
 
 ## Risks / Trade-offs
 
 - A suite folder that is not copied only warns "no MUnit suites found" and the build is green: the build must be shown to fail without it.
-- The company-jar test needs a jar on the MUnit classpath built from this repository; the spike used a separate installed project. If one module cannot do it, a test-only second module is the fallback.
+- The invoker projects are not proven yet: the spike used projects of its own and one local repository.
 - MUnit initialises lazily, so "fails the deployment" is shown at suite build; the eager deploy is checked on CloudHub (open question 5).
+- A runtime patch could change what the internal class loader sees; the deployment log line about `tenavu/policy.yaml` makes a silent fall to the defaults visible. Verified runtimes are listed in the README.
 - A logger in a sub-flow reports the sub-flow, not the caller.
 - The line may carry logging variables after it on CloudHub 2.0 (spike of 2026-12-02): documented, not solved.
