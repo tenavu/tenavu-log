@@ -578,6 +578,14 @@ class LogEventTest {
     assertEquals(1, event.get("tenavu.duration_ms").intValue());
   }
 
+  @Test
+  @DisplayName("Duration: the size limit never drops it")
+  void durationSurvivesTheSizeLimit() {
+    JsonNode event = logScope("AFTER_REQUEST", new LogEvent.Call(7L, null), map("com.acme.note", "x".repeat(9000)));
+    assertTrue(event.get("tenavu.truncated").asBoolean());
+    assertEquals(7, event.get("tenavu.duration_ms").intValue());
+  }
+
   /** The smallest repeatable cursor: what the runtime hands over for a repeatable stream. */
   private static final class Cursor extends CursorStream {
 

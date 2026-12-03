@@ -86,7 +86,8 @@ final class OutboundCall {
           parameters.processStage(), null, null, null, parameters.attributes(),
           new LogEvent.Call(durationMs, errorType));
       sink.write(severity, events.line(context, severity, fields, Instant.now()));
-    } catch (RuntimeException | StackOverflowError e) {
+    } catch (RuntimeException | StackOverflowError | LinkageError e) {
+      // A class that fails to load in an appender must not leave the callback uncalled.
       warnings.warn("event", "failed", "an event of the scope could not be written (" + e.getClass().getName() + ")");
     }
   }

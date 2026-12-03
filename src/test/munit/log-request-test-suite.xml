@@ -172,7 +172,7 @@
   </munit:test>
   <flow name="default-failure">
     <try doc:name="Handle">
-      <tenavu-log:log-request message="#['']" eventName="scope.defaultfailed" doc:name="Wrap with an empty message">
+      <tenavu-log:log-request eventName="scope.defaultfailed" doc:name="Wrap without a message">
         <raise-error type="APP:REJECTED" doc:name="The call fails"/>
       </tenavu-log:log-request>
       <error-handler>
@@ -187,9 +187,15 @@
         <set-payload value="done" doc:name="The call"/>
       </tenavu-log:log-request>
       <flow-ref name="default-failure" doc:name="A call that fails"/>
+      <tenavu-log:log-request message="#['']" eventName="scope.emptymessage" doc:name="An empty message">
+  <set-payload value="done" doc:name="The call"/>
+</tenavu-log:log-request>
     </munit:execution>
     <munit:validation>
       <set-variable variableName="marker" value="scope.defaultok" doc:name="Marker"/>
+      <flow-ref name="find-events" doc:name="Find the events"/>
+      <munit-tools:assert-that doc:name="Check" expression="#[vars.events map ((e) -> e.body as String)]" is="#[MunitTools::equalTo(['Request started', 'Request finished'])]"/>
+      <set-variable variableName="marker" value="scope.emptymessage" doc:name="Marker"/>
       <flow-ref name="find-events" doc:name="Find the events"/>
       <munit-tools:assert-that doc:name="Check" expression="#[vars.events map ((e) -> e.body as String)]" is="#[MunitTools::equalTo(['Request started', 'Request finished'])]"/>
       <set-variable variableName="marker" value="scope.defaultfailed" doc:name="Marker"/>

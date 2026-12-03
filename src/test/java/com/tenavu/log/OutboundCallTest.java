@@ -80,6 +80,10 @@ class OutboundCallTest {
     }
   }
 
+  /** What the chain returns on success; only its identity matters. */
+  private static final Result<Object, Object> RESULT = new Result<>() {
+  };
+
   /** A chain that does what the test says before it succeeds, or fails with the given error. */
   private static Chain chain(Runnable body, Throwable failure) {
     return new Chain() {
@@ -88,7 +92,7 @@ class OutboundCallTest {
       public void process(Consumer<Result> success, BiConsumer<Throwable, Result> error) {
         body.run();
         if (failure == null) {
-          success.accept(null);
+          success.accept(RESULT);
         } else {
           error.accept(failure, null);
         }
@@ -139,10 +143,13 @@ class OutboundCallTest {
     CountDownLatch slowStarted = new CountDownLatch(1);
     CountDownLatch fastEnded = new CountDownLatch(1);
     OutboundCall slowCall = call("slow-1", slow, null);
+    // The slow call waits before the fast one starts and after it ends: a clock shared by the
+    // two would lose the first half.
     Thread thread = new Thread(() -> slowCall.run(chain(() -> {
+      sleep(300);
       slowStarted.countDown();
       await(fastEnded);
-      sleep(400);
+      sleep(300);
     }, null), new Ending()));
     thread.start();
     await(slowStarted);
@@ -152,8 +159,8 @@ class OutboundCallTest {
 
     assertEquals("slow-1", slow.event(1).get("tenavu.correlation_id").asText());
     assertEquals("fast-1", fast.event(1).get("tenavu.correlation_id").asText());
-    assertTrue(slow.event(1).get("tenavu.duration_ms").longValue() >= 400);
-    assertTrue(fast.event(1).get("tenavu.duration_ms").longValue() < 400);
+    assertTrue(slow.event(1).get("tenavu.duration_ms").longValue() >= 600);
+    assertTrue(fast.event(1).get("tenavu.duration_ms").longValue() < 300);
   }
 
   @Test
@@ -199,6 +206,7 @@ class OutboundCallTest {
     assertTrue(ran[0]);
     assertEquals(1, ending.calls);
     assertEquals(null, ending.error);
+    assertSame(RESULT, ending.result);
     assertEquals(2, lines.lines.size());
     assertEquals("Request started", lines.event(0).get("body").asText());
     assertEquals("Request finished", lines.event(1).get("body").asText());
@@ -208,12 +216,45 @@ class OutboundCallTest {
   }
 
   @Test
+  @DisplayName("Event cannot be built: one attribute value that throws when read")
+  void anAttributeValueThatThrows() {
+    List<Object> unreadable = new ArrayList<>() {
+      private static final long serialVersionUID = 1L;
+
+      @Override
+      public java.util.Iterator<Object> iterator() {
+        throw new IllegalStateException("cannot read 4111111111111111");
+      }
+
+      @Override
+      public int size() {
+        return 1;
+      }
+
+      @Override
+      public Object get(int index) {
+        throw new IllegalStateException("cannot read 4111111111111111");
+      }
+    };
+    Lines lines = new Lines();
+    Ending ending = new Ending();
+    call("c-1", lines, Map.of("com.acme.items", unreadable)).run(chain(() -> { }, null), ending);
+
+    assertSame(RESULT, ending.result);
+    assertEquals(1, ending.calls);
+    assertEquals(2, lines.lines.size());
+    lines.event(0);
+    lines.event(1);
+    assertFalse(lines.lines.toString().contains("4111111111111111"));
+  }
+
+  @Test
   @DisplayName("Event cannot be built: a log that fails does not change the call")
   void aLogThatFails() {
     Lines failing = new Lines() {
       @Override
       public void write(Severity severity, String line) {
-        throw new IllegalStateException("appender");
+        throw new NoClassDefFoundError("appender");
       }
     };
     boolean[] ran = new boolean[1];
