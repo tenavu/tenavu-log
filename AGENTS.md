@@ -24,6 +24,8 @@ Article: none
   copies, `openspec validate` and `actionlint`, on every pull request, with no secret. It does not run
   `-Pee-it`: run `mvn clean verify -Pee-it` here, with EE credentials, when a change touches what the
   `src/it/secure-key` application proves
+- Required checks on `main`: `build / verify`, `openspec / validate`, `workflows / lint`. Renaming a
+  job changes the ruleset
 - Run locally: not applicable
 - Deliver and verify: not applicable until the release workflow exists
 
