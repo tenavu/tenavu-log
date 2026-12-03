@@ -9,7 +9,7 @@ The contract changed after the engine was built (`tenavu-contract` PRs #5 and #6
 - **BREAKING** A listed company pack with a `detectors` key, even an empty one, fails the load. Only the shipped `uk` pack and the core have patterns.
 - Only `severity_text`, `severity_number`, `service.name` and `service.version` pass whole, instead of every `severity_*` and `service.*` key.
 - A top-level attribute whose key is a floor name by its last dot-separated segment (`service.token`, `http.request.header.authorization`) is removed.
-- The check for unbounded repetitions leaves the runtime: it guards the shipped pack in the build.
+- The checks of a detector's pattern and shape leave the runtime: the build proves the shipped pack, the only one with detectors.
 - The pinned contract commit moves to `7ea0aac`; the build also runs the pack loading vectors and the masking vectors with attributes and company packs.
 
 ## Out of scope
@@ -48,4 +48,4 @@ none
 
 ## Documentation
 
-`README.md`, `docs/architecture.md`; after merge, the tenavu home in the brain vault.
+`README.md`, `docs/architecture.md`, the heading cited by `docs/adr/0003`; after merge, the tenavu home in the brain vault.

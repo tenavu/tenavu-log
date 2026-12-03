@@ -22,6 +22,14 @@ The build SHALL fail when a shipped pack has a pattern with an unbounded repetit
 - **WHEN** the build's check reads the pattern `(x+x+)+y`
 - **THEN** it reports it as unbounded
 
+#### Scenario: Unbounded back reference
+- **WHEN** the build's check reads the pattern `(a)\1+`
+- **THEN** it reports it as unbounded
+
+#### Scenario: Comments mode
+- **WHEN** the build's check reads a pattern that turns on `(?x)`
+- **THEN** it reports it
+
 ### Requirement: Floor names by the last segment
 A top-level attribute whose key is a floor name whole or by its last dot-separated segment SHALL be removed and its key returned as a masked path (contract §2 "Values outside `content` and `payload`"). The exact envelope keys SHALL NOT be checked. A key a floor detector changes SHALL be removed without being returned, even when it also holds a floor name.
 
@@ -35,7 +43,7 @@ A top-level attribute whose key is a floor name whole or by its last dot-separat
 
 #### Scenario: Card number and floor name in one key
 - **WHEN** a key holds a card number and ends in `.token`
-- **THEN** the attribute is removed and no path holds the number
+- **THEN** the attribute is removed and no path is returned
 
 ## MODIFIED Requirements
 
@@ -49,6 +57,17 @@ The module SHALL ship the `uk` pack identical to the contract's `packs/uk.yaml` 
 #### Scenario: Pack not turned on
 - **WHEN** vector case `uk-nino-without-pack` runs
 - **THEN** the value is unchanged
+
+### Requirement: Company pack names
+A pack name without `-` is reserved for packs that ship with tenavu (contract §2 "Shipped and company names"). A listed company pack without a `-` in its listed name or in its `name` SHALL fail the load, naming the pack.
+
+#### Scenario: Company pack without a hyphen
+- **WHEN** `packs` lists a company pack `acme`, or a listed `acme-uk` file has `name: acme`
+- **THEN** loading fails naming the pack
+
+#### Scenario: Unlisted pack without a hyphen
+- **WHEN** the classpath has `tenavu/packs/acme.yaml` and no policy lists it
+- **THEN** loading succeeds and its rules do not apply
 
 ### Requirement: Rules, actions and modes
 The engine SHALL implement contract §2 "Classes", "Names", "Which rule wins", "`allow` entries", "Modes", "Strict mode", "`last4` and `hash` on a field" and "A name rule on an object or an array".
@@ -76,7 +95,7 @@ The engine SHALL implement contract §2 "Classes", "Names", "Which rule wins", "
 An attribute whose key a floor detector would change SHALL be removed, whatever its name. Under an envelope key, a single value is a string, a boolean, null or a number read exactly; any other value SHALL become `[REDACTED]`, except a list of strings in `tenavu.masked_fields`.
 
 #### Scenario: Card number as an envelope key
-- **WHEN** a key starting with `service.` or `severity_` holds a card number
+- **WHEN** a key that starts like an envelope key (`service.`, `severity_`) but is not one of the exact keys holds a card number
 - **THEN** the attribute is removed and its key is not returned as a path
 
 #### Scenario: Object under an envelope key
