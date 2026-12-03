@@ -1,19 +1,19 @@
 # Architecture
 
 One Maven module, `com.tenavu:tenavu-log-connector`, packaged as a Mule extension (Java SDK,
-minimum runtime 4.9, Java 17). It holds the operations and the data policy engine, which has no
-Mule types.
+minimum runtime 4.9, Java 17). It holds the operations, the scope around outbound calls and the
+data policy engine, which has no Mule types.
 
 ## Context
 
 ```mermaid
 flowchart LR
   app["Mule application<br/>flows, tenavu/*.yaml, properties"]
-  connector["tenavu-log<br/>operations and data policy engine"]
+  connector["tenavu-log<br/>operations, scope and data policy engine"]
   company["Company jar<br/>policies and packs"]
   contract["tenavu-contract<br/>schemas, vectors, uk pack"]
   logs["Application's log4j2<br/>logger tenavu.log"]
-  app -- "log, log-to-target" --> connector
+  app -- "log, log-to-target, log-request" --> connector
   app -- "policy and properties" --> connector
   company -- "extends, packs" --> connector
   contract -. "pinned copies" .-> connector
@@ -58,6 +58,30 @@ sequenceDiagram
   O->>L: write at level
 ```
 
+Around an outbound call:
+
+```mermaid
+sequenceDiagram
+  participant F as Flow
+  participant O as LogOperations
+  participant C as OutboundCall
+  participant Ch as Chain (the call)
+  participant L as logger tenavu.log
+  F->>O: log-request(parameters, processors)
+  O->>C: run(chain, callback)
+  C->>L: BEFORE_REQUEST
+  C->>Ch: process()
+  alt success
+    Ch-->>C: result
+    C->>L: AFTER_REQUEST, duration
+    C-->>F: the result
+  else error
+    Ch-->>C: error
+    C->>L: AFTER_REQUEST at ERROR, duration, error.type
+    C-->>F: the same error
+  end
+```
+
 ## Module map
 
 `src/main/java/com/tenavu/log/`:
@@ -65,7 +89,8 @@ sequenceDiagram
 | File | What it does |
 |---|---|
 | `TenavuLogExtension` | the public names |
-| `LogOperations` | `log` and `log-to-target`, initialisation, once-only warnings |
+| `LogOperations` | `log`, `log-to-target` and the `log-request` scope, initialisation, once-only warnings |
+| `OutboundCall` | one execution of the scope: its two events, the time and the error type |
 | `LogEvent` | builds the event: key checks, one masking pass, schema rules, size, JSON |
 | `ContentReader` | reads `content` and `payload` by media type; leaves streams as they were |
 | `Policies` | one loaded policy per application; the names of the hash key |
@@ -97,7 +122,7 @@ sequenceDiagram
 
 ## Sources of truth and limits
 
-- Behaviour: the [contract](https://github.com/tenavu/tenavu-contract/blob/eba2377/docs/contract.md)
+- Behaviour: the [contract](https://github.com/tenavu/tenavu-contract/blob/bfbc56a/docs/contract.md)
   sections 1 and 2 and `openspec/`. The `uk` pack, the schemas and the masking and pack vectors are
   copied at a pinned commit; the vectors run in the tests.
 - One loaded policy is immutable and shared; per-call state lives in `Masking` and `LogEvent`.
@@ -111,3 +136,4 @@ sequenceDiagram
 - [ADR 2](adr/0002-synchronous-masking.md): masking runs in the caller's thread, with a cheap pre-check.
 - [ADR 3](adr/0003-shipped-packs-cannot-be-replaced.md): a shipped pack cannot be replaced.
 - [ADR 4](adr/0004-two-operations.md): two operations, `log` and `log-to-target`.
+- [ADR 5](adr/0005-scope-around-outbound-calls.md): the scope around outbound calls.

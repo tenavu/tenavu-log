@@ -60,8 +60,14 @@ class SchemaIT {
         assertEquals(Set.of("name"), parameters(element).keySet());
       }
     }
-    assertEquals(Set.of("log", "log-to-target"), topLevel.keySet(), topLevel.toString());
+    assertEquals(Set.of("log", "log-to-target", "log-request"), topLevel.keySet(), topLevel.toString());
     assertEquals(List.of("config"), others);
+
+    String scope = topLevel.remove("log-request");
+    Map<String, Boolean> scopeParameters = parameters(complexType(root, scope));
+    assertEquals(Set.of("level", "message", "eventName", "processStage", "attributes", "target", "targetValue"),
+        scopeParameters.keySet());
+    assertEquals(List.of(), scopeParameters.entrySet().stream().filter(Map.Entry::getValue).toList());
 
     for (Map.Entry<String, String> operation : topLevel.entrySet()) {
       Element type = complexType(root, operation.getValue());
