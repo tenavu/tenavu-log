@@ -204,7 +204,7 @@ mvn clean verify -Pee-it
 ```
 
 CI runs `mvn clean verify`, the contract copies check below, `openspec validate` and `actionlint` on
-every pull request. It holds no credential, so it does not run `-Pee-it`.
+every pull request. CI accepts only a pinned commit that is on `tenavu-contract`'s `main`. It holds no credential, so it does not run `-Pee-it`.
 
 The files copied from `tenavu-contract` (the `uk` pack, schemas, masking and pack vectors) are pinned to
 the commit in `src/test/resources/contract/commit`. To check the copies, with a checkout of that
