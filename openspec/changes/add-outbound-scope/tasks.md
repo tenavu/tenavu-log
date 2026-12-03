@@ -1,0 +1,20 @@
+# Tasks
+
+## 1. Contract
+
+- [ ] 1.1 `tenavu-contract` adds `tenavu.duration_ms` (its own pull request, merged first). Verify: its `scripts/check.py`.
+- [ ] 1.2 Move the pin to that commit. Verify: `scripts/contract-files.sh check <tenavu-contract>`.
+
+## 2. Event
+
+- [ ] 2.1 Duration and the scope's error type in the event builder: "Caller sends the same keys", "Error description", "Event cannot be built": `LogEventTest` (unit), each event checked against the pinned schema.
+
+## 3. Scope
+
+- [ ] 3.1 The scope in `LogOperations`. "Names in the schema": `SchemaIT` (integration). "Successful call", "Retried call", "Delayed call", "Concurrent executions", "Connector error", "Error description", "Default messages", "Caller's fields", "Expression that fails", "Caller sends the same keys", "Result passes through", "Null result", "Event cannot be built": `log-request-test-suite.xml` (MUnit, integration); `EmittedLineIT` validates every line written.
+- [ ] 3.2 "Level disabled", "Level disabled and the call fails": `log-request-test-suite.xml`, with the test logger at `INFO`.
+
+## 4. Documentation and checks
+
+- [ ] 4.1 README (the scope, its events, what is inside the duration), `docs/architecture.md`, a new ADR for the scope. Verify: the names match the generated XSD.
+- [ ] 4.2 `mvn clean verify`, `openspec validate --all --strict`, `scripts/contract-files.sh check` pass.
