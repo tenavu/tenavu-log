@@ -44,6 +44,8 @@ final class LogEvent {
   private static final String TRACE_POINT = "tenavu.trace_point";
   private static final String PROCESS_STAGE = "tenavu.process.stage";
   private static final String OUTCOME = "tenavu.outcome";
+  private static final String DURATION = "tenavu.duration_ms";
+  private static final String ERROR_TYPE_KEY = "error.type";
   private static final String STACK_TRACE = "exception.stacktrace";
   private static final String TRUNCATED = "tenavu.truncated";
   /** Dropped in this order when the line is too long. */
@@ -74,10 +76,25 @@ final class LogEvent {
       String correlationId, String flowName, boolean payloadEnabled) {
   }
 
-  /** The parameters of the operation; any of them may be null. */
+  /**
+   * What only the scope around an outbound call fills. Its events never take error.type from a
+   * caller, whether or not the call failed; the duration is a tenavu.* key, which no caller can
+   * send anyway. Either value is null when the event has none.
+   */
+  record Call(Long durationMs, String errorType) {
+  }
+
+  /** The parameters of the operation or scope; any of them may be null. */
   record Fields(String message, String eventName, String tracePoint, String processStage,
       String outcome, ContentReader.Source content, ContentReader.Source payload,
-      Map<?, ?> attributes) {
+      Map<?, ?> attributes, Call call) {
+
+    /** The fields of an operation, which has no call of its own. */
+    Fields(String message, String eventName, String tracePoint, String processStage,
+        String outcome, ContentReader.Source content, ContentReader.Source payload,
+        Map<?, ?> attributes) {
+      this(message, eventName, tracePoint, processStage, outcome, content, payload, attributes, null);
+    }
   }
 
   private final DataPolicy policy;
@@ -130,7 +147,14 @@ final class LogEvent {
     putText(top, TRACE_POINT, fields.tracePoint());
     putText(top, PROCESS_STAGE, fields.processStage());
     putText(top, OUTCOME, fields.outcome());
-    attributes(fields.attributes(), severity, top);
+    Call call = fields.call();
+    if (call != null) {
+      if (call.durationMs() != null) {
+        top.put(DURATION, call.durationMs());
+      }
+      putText(top, ERROR_TYPE_KEY, call.errorType());
+    }
+    attributes(fields.attributes(), severity, call != null, top);
 
     Masked others = policy.maskAttributes(top);
     Set<String> paths = new LinkedHashSet<>(others.paths());
@@ -172,7 +196,7 @@ final class LogEvent {
   }
 
   /** Adds the entries whose key may become a top-level field of the event. */
-  private void attributes(Map<?, ?> attributes, Severity severity, Map<String, Object> top) {
+  private void attributes(Map<?, ?> attributes, Severity severity, boolean scope, Map<String, Object> top) {
     if (attributes == null) {
       return;
     }
@@ -189,6 +213,8 @@ final class LogEvent {
           leftOut(key, "trace", "trace_id and span_id are never taken from a caller");
         } else if (FILLED.contains(key)) {
           leftOut(key, "filled", "the operation fills that field");
+        } else if (scope && key.equals(ERROR_TYPE_KEY)) {
+          leftOut(key, "scope", "the scope fills that field");
         } else if (!isDotted(key, KEY_SEGMENT)) {
           leftOut(key, "key", "the event schema rejects its key");
         } else if (key.equals(STACK_TRACE) && !severity.isDiagnostic()) {
@@ -213,7 +239,8 @@ final class LogEvent {
       case TRACE_POINT -> value instanceof String point && TRACE_POINTS.contains(point);
       case OUTCOME -> value instanceof String outcome && OUTCOME_VALUE.matcher(outcome).matches();
       case "http.response.status_code" -> isStatus(value);
-      case "error.type" -> value instanceof String type && ERROR_TYPE.matcher(type).matches();
+      case ERROR_TYPE_KEY -> value instanceof String type && ERROR_TYPE.matcher(type).matches();
+      case DURATION -> isWhole(value);
       default -> isScalar(value) || isUniformArray(value);
     };
     if (accepted) {
@@ -227,6 +254,10 @@ final class LogEvent {
       case PROCESS_STAGE -> warnings.warn("processStage", "value", "processStage is left out: not a string");
       default -> leftOut(key, "schema", "the event schema rejects its value");
     }
+  }
+
+  private static boolean isWhole(Object value) {
+    return value instanceof BigDecimal number && number.signum() >= 0 && number.stripTrailingZeros().scale() <= 0;
   }
 
   private static boolean isStatus(Object value) {

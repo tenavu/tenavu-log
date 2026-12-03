@@ -1,6 +1,8 @@
 /*
- * The two operations. Why two: an operation that returns a value replaces the payload when it
- * has no target, so "log" returns nothing and "log-to-target" returns the event.
+ * The two operations and the scope. Why two operations: an operation that returns a value
+ * replaces the payload when it has no target, so "log" returns nothing and "log-to-target"
+ * returns the event. "log-request" wraps an outbound call (OutboundCall); it lives here to
+ * share the properties, the policy and the warnings (ADR 5).
  *
  * How to use: <tenavu-log:log message="#['Order received']"/>. The application sets
  * tenavu.environment.name, and may set tenavu.service.version, tenavu.payload.enabled and the
@@ -11,7 +13,7 @@
  * "message" is a TypedValue although only its text is used: Mule rejects a required String that
  * resolves to null before the operation runs, and a null message must give an empty body.
  *
- * Every public method of this class is an operation: helpers stay private.
+ * Every public method of this class is an operation or the scope: helpers stay private.
  */
 package com.tenavu.log;
 
@@ -33,13 +35,16 @@ import org.mule.runtime.api.lifecycle.Initialisable;
 import org.mule.runtime.api.lifecycle.InitialisationException;
 import org.mule.runtime.api.metadata.TypedValue;
 import org.mule.runtime.core.api.MuleContext;
+import org.mule.runtime.extension.api.annotation.dsl.xml.ParameterDsl;
 import org.mule.runtime.extension.api.annotation.param.MediaType;
 import org.mule.runtime.extension.api.annotation.param.Optional;
 import org.mule.runtime.extension.api.runtime.parameter.CorrelationInfo;
+import org.mule.runtime.extension.api.runtime.process.CompletionCallback;
+import org.mule.runtime.extension.api.runtime.route.Chain;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Operations that write structured log events. */
+/** Operations and scope that write structured log events. */
 public class LogOperations implements Initialisable {
 
   private static final Logger EVENTS = LoggerFactory.getLogger("tenavu.log");
@@ -156,11 +161,54 @@ public class LogOperations implements Initialisable {
     return line;
   }
 
+  /**
+   * Logs the start and the end of the outbound call it wraps, with the time it took. When the
+   * call fails, the end is written at ERROR and the same error goes on to the flow.
+   *
+   * @param level the level of the events of a call that succeeds: TRACE, DEBUG, INFO, WARN or ERROR
+   * @param message the body of both events; without it they say how the call went
+   * @param eventName a fixed, lowercase, dotted name of the events
+   * @param processStage the business process stage
+   * @param attributes further top-level fields, with dotted keys, read before the call
+   * @param operations the processors of the outbound call
+   */
+  // A strict media type: the result is the chain's, so no outputMimeType parameters.
+  @MediaType(value = "*/*", strict = true)
+  public void logRequest(CorrelationInfo correlation, ComponentLocation location,
+      @Optional(defaultValue = "INFO") String level,
+      @Optional String message,
+      @Optional String eventName,
+      @Optional String processStage,
+      // A scope accepts no parameter written as a child element.
+      @Optional @ParameterDsl(allowInlineDefinition = false) Map<String, Object> attributes,
+      Chain operations,
+      CompletionCallback<Object, Object> callback) {
+    Warnings warnings = warnings(location);
+    new OutboundCall(new LogEvent(policy, warnings), context(correlation, location), warnings,
+        new OutboundCall.Sink() {
+          @Override
+          public boolean isEnabled(Severity severity) {
+            return severity.isEnabled(EVENTS);
+          }
+
+          @Override
+          public void write(Severity severity, String line) {
+            severity.write(EVENTS, line);
+          }
+        },
+        Severity.of(level, warnings),
+        new OutboundCall.Parameters(message, eventName, processStage, attributes))
+        .run(operations, callback);
+  }
+
+  private LogEvent.Context context(CorrelationInfo correlation, ComponentLocation location) {
+    return new LogEvent.Context(serviceName, serviceVersion, environment,
+        correlation.getCorrelationId(), location.getRootContainerName(), payloadEnabled);
+  }
+
   private String line(CorrelationInfo correlation, ComponentLocation location, Severity severity,
       LogEvent.Fields fields, Warnings warnings) {
-    LogEvent.Context context = new LogEvent.Context(serviceName, serviceVersion, environment,
-        correlation.getCorrelationId(), location.getRootContainerName(), payloadEnabled);
-    return new LogEvent(policy, warnings).line(context, severity, fields, Instant.now());
+    return new LogEvent(policy, warnings).line(context(correlation, location), severity, fields, Instant.now());
   }
 
   private static ContentReader.Source source(TypedValue<Object> typed) {

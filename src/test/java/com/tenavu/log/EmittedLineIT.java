@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class EmittedLineIT {
 
   /** The events the suites of src/test/munit write at an enabled level; raise it with them. */
-  private static final int LINES_THE_SUITES_WRITE = 24;
+  private static final int LINES_THE_SUITES_WRITE = 53;
 
   @Test
   @DisplayName("Minimal call, Line breaks: every line written is a valid event")

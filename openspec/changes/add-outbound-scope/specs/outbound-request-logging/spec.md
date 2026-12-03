@@ -12,7 +12,7 @@ Each execution of `log-request` SHALL write a `BEFORE_REQUEST` event before its 
 - **THEN** a `BEFORE_REQUEST` and then an `AFTER_REQUEST` event are written at `INFO`, valid against the schema, with the same correlation id and flow name
 
 #### Scenario: Retried call
-- **WHEN** the scope is inside `until-successful` and fails once
+- **WHEN** the scope is inside `until-successful` and a failed call is retried
 - **THEN** each attempt writes its own pair of events
 
 #### Scenario: Level disabled

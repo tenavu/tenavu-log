@@ -22,5 +22,5 @@ as `application/json`. Rejected: one operation that returns the event, because e
 - `log-to-target` without `target` replaces the payload, as any Mule operation does.
 - `log` does no work at a disabled level; `log-to-target` always builds the event.
 - The two share their parameters and must stay in step; `SchemaIT` checks both.
-- The [contract](https://github.com/tenavu/tenavu-contract/blob/eba2377/docs/contract.md) section 1
+- The [contract](https://github.com/tenavu/tenavu-contract/blob/45ae3dc/docs/contract.md) section 1
   states that the same object goes to log4j2 and to `target`.

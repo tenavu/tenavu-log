@@ -2,7 +2,7 @@
 
 Structured logging for Mule 4, part of the tenavu family: a Mule extension (Java SDK) that writes
 one line of JSON per event, masked before it is written. It follows the
-[tenavu contract](https://github.com/tenavu/tenavu-contract/blob/eba2377/docs/contract.md).
+[tenavu contract](https://github.com/tenavu/tenavu-contract/blob/45ae3dc/docs/contract.md).
 
 **Status: nothing is published.** Build it from source.
 
@@ -23,7 +23,7 @@ Needs Mule 4.9 or later and Java 17. After `mvn clean install` here, add to the 
 XML prefix `tenavu-log`, namespace `http://tenavu.com/schema/mule/tenavu-log`. There is no
 configuration element to declare.
 
-## Operations
+## Operations and scope
 
 | Operation | What it does |
 |---|---|
@@ -56,6 +56,34 @@ The event also holds `timestamp`, `service.name` (the application name), `servic
 `tenavu.truncated`. It is written to the logger `tenavu.log` at its level, as the whole log
 message, so the application's `log4j2.xml` decides level and destination. The operations' own
 warnings go to the logger `com.tenavu.log`, once per operation element, field and rule.
+
+## The scope around an outbound call
+
+```xml
+<tenavu-log:log-request eventName="orders.stock_request" attributes="#[{'http.request.method': 'GET'}]">
+    <http:request method="GET" config-ref="stock" path="/stock"/>
+</tenavu-log:log-request>
+```
+
+`tenavu-log:log-request` writes a `BEFORE_REQUEST` event, runs the processors inside it and
+writes an `AFTER_REQUEST` event with `tenavu.duration_ms`. When they fail, that second event is
+written at `ERROR`, whatever `level` is and even if the flow handles the error later, with the
+Mule error type in `error.type`; the error's description is not written, and the same error goes
+on to the flow's error handling.
+
+| Parameter | Note |
+|---|---|
+| `level` | the level of a call that succeeds; `INFO` by default |
+| `message` | the `body` of both events; absent or empty: `Request started`, then `Request finished` or `Request failed` |
+| `eventName`, `processStage` | as in the operations |
+| `attributes` | as in the operations, but only as an expression (a scope takes no child element); `error.type` is left out too, because the scope fills it |
+| `target`, `targetValue` | as in any Mule scope: the result goes to the variable, the message stays as before, and variables set inside the scope are lost |
+
+- The parameters are read once, before the call, and both events hold the same values: the events
+  never carry a field of the response, such as its status code. Log it with `tenavu-log:log`.
+- The scope writes no `content`, `payload` or `tenavu.outcome`.
+- The duration covers everything inside the scope, so keep only the call there.
+- Inside `until-successful`, each attempt writes its own pair of events.
 
 ## Properties
 
@@ -110,7 +138,7 @@ was loaded, or that none was found.
 |---|---|
 | Mule CE 4.9.0, Java 17 | `mvn clean verify`: MUnit and the applications of `src/it` |
 | Mule EE 4.9.0, Java 17 | `mvn clean verify -Pee-it`: the hash key from a secure properties file |
-| CloudHub 2.0, Mule 4.9.17 LTS, Java 17 | A throwaway application on 2026-12-03: the event as one line, a company policy from a jar, the hash key as a protected property, and a deployment stopped by an invalid policy |
+| CloudHub 2.0, Mule 4.9.17 LTS, Java 17 | The two operations, not the scope. A throwaway application on 2026-12-03: the event as one line, a company policy from a jar, the hash key as a protected property, and a deployment stopped by an invalid policy |
 
 Not verified: any later runtime, more than one replica, and redeploying in place. After a
 failed deployment CloudHub 2.0 kept restarting the replica and did not report it as failed

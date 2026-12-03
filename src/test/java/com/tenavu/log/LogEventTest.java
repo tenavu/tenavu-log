@@ -535,6 +535,49 @@ class LogEventTest {
     assertEquals("body", paths.get(0).asText());
   }
 
+  /** One event of the scope around an outbound call. */
+  private JsonNode logScope(String tracePoint, LogEvent.Call call, Map<String, Object> attributes) {
+    LogEvent.Context context = new LogEvent.Context("orders-api", "1.2.3", "test", "correlation-1",
+        "orders-flow", false);
+    LogEvent.Fields fields = new LogEvent.Fields("synthetic message", null, tracePoint, null, null, null, null,
+        attributes, call);
+    line = new LogEvent(POLICY, sink).line(context, Severity.INFO, fields, NOW);
+    return EventSchema.valid(line);
+  }
+
+  @Test
+  @DisplayName("Caller sends the same keys")
+  void callerSendsTheScopesKeys() {
+    Map<String, Object> attributes = map("tenavu.duration_ms", 999999, "error.type", "APP:OTHER");
+    JsonNode before = logScope("BEFORE_REQUEST", new LogEvent.Call(null, null), attributes);
+    assertFalse(before.has("tenavu.duration_ms"));
+    assertFalse(before.has("error.type"));
+    JsonNode after = logScope("AFTER_REQUEST", new LogEvent.Call(12L, "FILE:ILLEGAL_PATH"), attributes);
+    assertEquals(12, after.get("tenavu.duration_ms").intValue());
+    assertTrue(after.get("tenavu.duration_ms").isIntegralNumber());
+    assertEquals("FILE:ILLEGAL_PATH", after.get("error.type").asText());
+    assertTrue(warnings.stream().anyMatch(warning -> warning.startsWith("attributes|reserved|")), warnings.toString());
+    assertTrue(warnings.stream().anyMatch(warning -> warning.startsWith("attributes|scope|")), warnings.toString());
+  }
+
+  @Test
+  @DisplayName("Caller's error type on success")
+  void callersErrorTypeOnSuccess() {
+    for (String tracePoint : List.of("BEFORE_REQUEST", "AFTER_REQUEST")) {
+      Long duration = tracePoint.equals("AFTER_REQUEST") ? 0L : null;
+      JsonNode event = logScope(tracePoint, new LogEvent.Call(duration, null), map("error.type", "APP:OTHER"));
+      assertFalse(event.has("error.type"), tracePoint);
+    }
+  }
+
+  @Test
+  @DisplayName("Failed call: an error type the schema rejects is left out")
+  void rejectedErrorType() {
+    JsonNode event = logScope("AFTER_REQUEST", new LogEvent.Call(1L, "app:lower"), null);
+    assertFalse(event.has("error.type"));
+    assertEquals(1, event.get("tenavu.duration_ms").intValue());
+  }
+
   /** The smallest repeatable cursor: what the runtime hands over for a repeatable stream. */
   private static final class Cursor extends CursorStream {
 
