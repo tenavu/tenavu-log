@@ -19,6 +19,6 @@
 
 ## 4. Verification and documentation
 
-- [ ] 4.1 With the approver's yes, a throwaway application on CloudHub 2.0: the event in the runtime log, the company policy, the failed deployment. Verify: evidence note in the brain vault.
+- [x] 4.1 With the approver's yes, a throwaway application on CloudHub 2.0: the event in the runtime log, the company policy, the failed deployment. Verify: evidence note in the brain vault.
 - [x] 4.2 README (installing, operations, properties, verified runtimes, limits: input size, non-repeatable streams, `double` decimals, the correlation id), architecture, ADR 1 and a new ADR for the two operations. Verify: names match the generated XSD.
 - [x] 4.3 `mvn clean verify`, `openspec validate --all --strict`, `scripts/contract-files.sh check` pass.

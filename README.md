@@ -109,9 +109,13 @@ was loaded, or that none was found.
 | Runtime | How |
 |---|---|
 | Mule CE 4.9.0, Java 17 | `mvn clean verify`: MUnit and the applications of `src/it` |
+| Mule EE 4.9.0, Java 17 | `mvn clean verify -Pee-it`: the hash key from a secure properties file |
+| CloudHub 2.0, Mule 4.9.17 LTS, Java 17 | A throwaway application on 2026-12-03: the event as one line, a company policy from a jar, the hash key as a protected property, and a deployment stopped by an invalid policy |
 
-Not verified: Mule EE, CloudHub 2.0, any later runtime, and a real secure properties file
-(`src/it/secure-key` needs MULE_EE). The company-jar mechanism uses an internal runtime API
+Not verified: any later runtime, more than one replica, and redeploying in place. After a
+failed deployment CloudHub 2.0 kept restarting the replica and did not report it as failed
+for the ten minutes watched: read the application's log for the reason. The company-jar
+mechanism uses an internal runtime API
 ([ADR 1](docs/adr/0001-policy-on-the-classpath.md)), so check it on each new runtime version.
 
 ## The data policy engine
