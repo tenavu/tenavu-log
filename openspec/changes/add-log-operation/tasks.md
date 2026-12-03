@@ -7,14 +7,14 @@
 
 ## 2. Extension
 
-- [ ] 2.1 Packaging `mule-extension`, the `@Extension` class with its namespace, MUnit, failsafe and invoker in the build. "Names in the schema": `SchemaIT` (integration). Verify: `mvn clean verify` runs the existing JUnit tests, one MUnit suite and one invoker project, and fails with the suite folder removed.
-- [ ] 2.2 Event building in plain Java: "Unknown level", "All set", "Rejected values", "Masked into an invalid value", "Semantic convention attributes", "Rejected entries", "Card number as a key", "Masked everywhere", "Stack trace at ERROR", "Large content", "Large message", "Unreadable content", "Two megabytes": `LogEventTest` (unit), each event checked against the pinned schema.
-- [ ] 2.3 Content forms: "JSON and Java values", "XML content", "Unaccepted Java value", "No content", "Enabled at DEBUG", "INFO or not enabled": `log-content-test-suite.xml` (MUnit).
+- [ ] 2.1 Packaging `mule-extension`, the `@Extension` class with its namespace, MUnit, failsafe and invoker in the build. "Names in the schema": `SchemaIT` (integration). Verify: `mvn clean verify` runs the existing JUnit tests, one MUnit suite and one invoker project, and fails with the suite folder removed and with the line file absent.
+- [ ] 2.2 Event building in plain Java: "Empty message", "Unknown level", "All set", "Rejected values", "Masked into an invalid value", "Semantic convention attributes", "Rejected entries", "Card number as a key", "Masked everywhere", "Stack trace at ERROR", "Large content", "Large message", "Unreadable content", "Two megabytes": `LogEventTest` (unit), each event checked against the pinned schema.
+- [ ] 2.3 Content forms: "JSON and Java values", "XML content", "Unaccepted Java value", "No content", "Enabled at DEBUG", "INFO or not enabled", "Non-repeatable stream": `log-content-test-suite.xml` (MUnit); the absent-property case in `src/it/secure-key`.
 - [ ] 2.4 Operations: "Minimal call", "Sub-flow", "Identity from the application", "Message untouched", "Target", "No target", "Level disabled", "Nothing read when disabled", "Application log configuration", "Line breaks": `log-operation-test-suite.xml` (MUnit), and `EmittedLineIT` (integration) validating every line it wrote against the schema.
 
 ## 3. Policy
 
-- [ ] 3.1 "Company policy from a jar", "Several operations", "Secure property", "No key": `src/it/company-policy` and `src/it/secure-key` (invoker, e2e). The company project also shows that the extension's own class loader does not see the jar's file.
+- [ ] 3.1 "Company policy from a jar", "Several operations", "Secure property", "No key": `src/it/company-policy` and `src/it/secure-key` (invoker, e2e). The company project also shows that the extension's own class loader does not see the jar's file, and its verify script looks for the policy log line.
 - [ ] 3.2 "No environment", "Misspelt property", "Invalid policy": `src/it/fail-no-environment`, `src/it/fail-payload-property`, `src/it/fail-invalid-policy` (invoker, e2e).
 
 ## 4. Verification and documentation

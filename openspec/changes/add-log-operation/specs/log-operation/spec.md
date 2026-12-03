@@ -6,18 +6,22 @@ The Mule operations of tenavu-log: building the contract's log event from a flow
 ## ADDED Requirements
 
 ### Requirement: Public names
-The XML prefix SHALL be `tenavu-log`, the namespace `http://tenavu.com/schema/mule/tenavu-log`, the operations `log` and `log-to-target`. `message` SHALL be required; `level`, `eventName`, `tracePoint`, `processStage` and `outcome` optional strings; `content`, `payload` and the map `attributes` optional. All accept expressions.
+The extension SHALL be named `Tenavu Log`, with XML prefix `tenavu-log`, namespace `http://tenavu.com/schema/mule/tenavu-log` and operations `log` and `log-to-target`. `message` SHALL be required; `level`, `eventName`, `tracePoint`, `processStage` and `outcome` optional strings; `content`, `payload` and the map `attributes` optional. All accept expressions.
 
 #### Scenario: Names in the schema
 - **WHEN** the extension is built
-- **THEN** its XML schema has that namespace, the two operations and exactly those parameters, `message` required
+- **THEN** its XML schema has that namespace, the two operations, those parameters with `message` required, and no other besides the `target` and `targetValue` Mule adds to `log-to-target`
 
 ### Requirement: The event
-Each operation SHALL build one event of contract §1, valid against its schema: `level` (default `INFO`) as the severity pair, `message` as `body`, `tenavu.correlation_id` from the Mule event and `tenavu.flow.name`. A `level` or `tracePoint` outside the contract's values SHALL be replaced by `INFO` or left out, with a warning. An absent or empty parameter SHALL add no field.
+Each operation SHALL build one event of contract §1, valid against its schema: `level` (default `INFO`) as the severity pair, `message` as `body`, `tenavu.correlation_id` from the Mule event and `tenavu.flow.name`. A `level` or `tracePoint` outside the contract's values SHALL be replaced by `INFO` or left out, with a warning. An absent or empty optional parameter SHALL add no field; an empty or null `message` SHALL give an empty `body`.
 
 #### Scenario: Minimal call
 - **WHEN** a flow logs with only a message
 - **THEN** the line written is valid against the schema and has no `tenavu.content`, `tenavu.payload` or `trace_id`
+
+#### Scenario: Empty message
+- **WHEN** `message` evaluates to an empty string
+- **THEN** `body` is empty and the event is valid
 
 #### Scenario: Unknown level
 - **WHEN** `level` is `FATAL`
@@ -95,11 +99,15 @@ A JSON or text `content` or `payload` over 1 MiB SHALL NOT be parsed and SHALL b
 - **THEN** the deployment fails naming the property
 
 ### Requirement: The Mule message is not changed
-`log` SHALL leave the payload, attributes and variables as they were. A repeatable stream given as `content` or `payload` SHALL stay readable by the next processor.
+`log` SHALL leave the payload, attributes and variables as they were. A repeatable stream given as `content` or `payload` SHALL stay readable by the next processor. A stream that is not repeatable SHALL NOT be read and SHALL become `[REDACTED]`, with a warning.
 
 #### Scenario: Message untouched
 - **WHEN** a flow logs a repeatable-stream payload as `content` with `log`
 - **THEN** the next processor reads the same payload
+
+#### Scenario: Non-repeatable stream
+- **WHEN** a payload from a source with a non-repeatable strategy is given as `content`
+- **THEN** `tenavu.content` is `[REDACTED]` and the next processor reads the whole payload
 
 ### Requirement: Returning the event
 `log-to-target` SHALL build the same event and return it as `application/json`, also when the level is not enabled in the log. As any Mule operation that returns a value, without `target` it replaces the payload.
@@ -125,10 +133,10 @@ Each entry of `attributes` SHALL be a top-level field. Before masking, an entry 
 
 #### Scenario: Rejected entries
 - **WHEN** `service.name`, `tenavu.outcome`, `trace_id`, `orderId` and `http.response.status_code` `"abc"` are passed
-- **THEN** none changes the event, which is valid, and warnings are logged
+- **THEN** none changes the event, which is valid, and one warning is logged for each rule that left an entry out
 
 ### Requirement: Warnings
-Warnings of the operations SHALL go to a logger other than `tenavu.log`, once per operation element and reason, and SHALL NOT hold a value. They SHALL name an attribute key only when masking leaves that key unchanged.
+The operations' own warnings SHALL go to the logger `com.tenavu.log`, once per operation element, field and rule, and SHALL NOT hold a value. They SHALL name an attribute key only when masking leaves that key unchanged. The data policy's warnings about a failed masking are not part of this.
 
 #### Scenario: Card number as a key
 - **WHEN** an attribute key holds a card number and is rejected
@@ -176,14 +184,14 @@ Once Mule has evaluated the parameters, a failure while masking or building SHAL
 
 #### Scenario: Unreadable content
 - **WHEN** reading `content` throws
-- **THEN** the flow continues, `tenavu.content` is `[REDACTED]` and no log line holds the value
+- **THEN** the flow continues, `tenavu.content` is `[REDACTED]`, one warning names the field and the error class, and no log line holds the value
 
 ### Requirement: Policy loading
 The policy SHALL be loaded at deployment, once per application, from the application's resources and those of its jars, with no configuration element and no `sharedLibraries`, and the log SHALL say which `tenavu/policy.yaml` was loaded or that none was found. A policy or pack that cannot load SHALL fail the deployment.
 
 #### Scenario: Company policy from a jar
 - **WHEN** the application's policy extends a policy that a dependency jar holds
-- **THEN** the application deploys and the jar's rules mask
+- **THEN** the application deploys, the jar's rules mask and one log line names the `tenavu/policy.yaml` loaded
 
 #### Scenario: Invalid policy
 - **WHEN** the application's policy is invalid

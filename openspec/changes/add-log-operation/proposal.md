@@ -14,7 +14,7 @@ The module holds the data policy engine and nothing a Mule application can use. 
   - `tenavu-log:log-to-target` writes the same event and returns it, for `target`.
 - Parameters: `level`, `message`, `eventName`, `tracePoint`, `processStage`, `outcome`, `content`, `payload`, `attributes`.
 - The data policy loads at deployment, once per application, from the application and its jars. A policy that cannot load fails the deployment.
-- MUnit tests run in `mvn clean verify`.
+- `mvn clean verify` runs MUnit, a failsafe check of the lines written and `maven-invoker-plugin` applications.
 
 ## Capabilities
 
@@ -28,7 +28,7 @@ none
 
 ## Impact
 
-`pom.xml` (packaging `mule-extension`, MuleSoft public repository), a new package `com.tenavu.log`, MUnit suites, README, architecture and ADRs. The engine does not change.
+`pom.xml` (packaging `mule-extension`, MuleSoft public repository), a new package `com.tenavu.log`, MUnit suites, `src/it` projects (one with a company jar module), failsafe, README, architecture and ADRs. The engine does not change.
 
 ## Out of scope
 
@@ -43,7 +43,7 @@ none
 ## Implicit requirements
 
 - Errors and invalid input: after Mule evaluates the parameters, logging does not fail the flow; what cannot be masked becomes `[REDACTED]`, what the schema rejects is left out with a warning. Policy and property errors fail the deployment.
-- Limits: requirements "Event size" and "Large input".
+- Limits: requirements "Event size" and "Large input". Java values are already in memory and are not bounded: a large one is masked whole on the flow's thread, then dropped by the event limit.
 - Repetition and idempotency: n/a: each call writes one event; nothing is stored.
 - Concurrency: requirement "Policy loading".
 - Security: requirements on payload, stack trace, content forms and masking.

@@ -17,7 +17,7 @@ Measured in a throwaway extension on 2026-12-03 (Mule CE 4.9.0 and EE 4.9.24, MU
 
 ### One policy per application
 
-`initialise()` runs per element, so the loaded policy is cached by application class loader: loading is atomic per key, the key is weak and the value does not refer to it. Rejected: loading per element (the policy's one-time warnings would repeat) and a configuration element (ADR 1).
+`initialise()` runs per element, so the loaded data policy, and nothing else, is cached by application class loader: loading is atomic per key, the key is weak and the value does not refer to it. Rejected: loading per element (the policy's one-time warnings would repeat) and a configuration element (ADR 1).
 
 ### Names
 
@@ -25,7 +25,7 @@ Namespace set explicitly (`http://tenavu.com/schema/mule/tenavu-log`), so a mule
 
 ### Parameter types
 
-`content` and `payload` are `TypedValue<Object>`, not `@Content` (an omitted content parameter would take the payload) and not `InputStream` (Java values arrive serialised). The media type decides before the Java class, with its charset: JSON and `+json` to `maskJson`, `application/java` to `mask`, `text/plain` as a string, anything else `[REDACTED]`. A JSON or text source is read up to 1 MiB: past the 7168-byte event it would be dropped anyway, after a parse on the flow's thread.
+`content` and `payload` are `TypedValue<Object>`, not `@Content` (an omitted content parameter would take the payload) and not `InputStream` (Java values arrive serialised). The media type decides before the Java class, with its charset: JSON and `+json` to `maskJson`, `application/java` to `mask`, `text/plain` as a string, anything else `[REDACTED]`. A stream that is not a cursor (non-repeatable) is not touched. A JSON or text source is read up to 1 MiB: past the 7168-byte event it would be dropped anyway, after a parse on the flow's thread.
 
 `attributes` is a `Map`: Mule hands decimals over as `double`, so a long decimal can arrive already rounded (`0.10000000000000000000001` became `0.1` in the spike). The README says to pass exact numbers as strings.
 
@@ -35,14 +35,14 @@ Namespace set explicitly (`http://tenavu.com/schema/mule/tenavu-log`), so a mule
 
 ### Context
 
-Correlation id from `CorrelationInfo`, flow name from `ComponentLocation.getRootContainerName()`, application name from the property `app.name`: all public API.
+Properties (`app.name`, `tenavu.*`, `secure::...`) through an injected `ConfigurationProperties`, read by each element at initialisation; the `secure::` form is proven by `src/it/secure-key`, not by the spike of this change. Correlation id from `CorrelationInfo`, flow name from `ComponentLocation.getRootContainerName()`, application name from the property `app.name`: all public API.
 
 ### Build
 
 No parent POM: `mule-extensions-maven-plugin` with the annotation processor, the `Target-Java-Release-Version` manifest entry and `mule.version` 4.9.0. Public repositories only. Three levels of tests, all in `mvn clean verify`:
 
 - MUnit suites in `src/test/munit`, on CE 4.9.0 with MUnit 3.4.0, writing `tenavu.log` to a file;
-- a failsafe test that validates each line of that file against the pinned schema;
+- a failsafe test that validates each line of that file against the pinned schema, and fails when the file is missing or holds fewer lines than the suites write;
 - `maven-invoker-plugin` projects in `src/it`, real applications against the installed connector: the company jar (a module of its own there), the secure key, and each failed deployment (`invoker.buildResult=failure`, a verify script that looks for the file or property name). Rejected: a test jar in the module's own classpath, which does not have the application's isolation, and a manual run.
 
 ## Risks / Trade-offs
