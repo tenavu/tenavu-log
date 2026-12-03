@@ -5,7 +5,7 @@ common contract. Mule developers add it to an application as a Maven dependency.
 
 ## Technology
 
-Stack: Mule 4, Mule SDK for Java, Java 17, Maven, MUnit
+Stack: Mule 4, Mule SDK for Java, Java 17, Maven, MUnit, GitHub Actions
 Standards: none
 Delivery: B package (Maven Central, `com.tenavu`)
 Model: 2 release PR
@@ -20,6 +20,10 @@ Article: none
 - Build: `mvn clean verify` (Java 17, Maven 3.9)
 - Test: `mvn clean verify` and `openspec validate --all --strict`; after moving the contract pin,
   `scripts/contract-files.sh check <tenavu-contract checkout>`
+- CI (`.github/workflows/ci.yml`, reusable workflows of `tenavu/.github`): the build, the contract
+  copies, `openspec validate` and `actionlint`, on every pull request, with no secret. It does not run
+  `-Pee-it`: run `mvn clean verify -Pee-it` here, with EE credentials, when a change touches what the
+  `src/it/secure-key` application proves
 - Run locally: not applicable
 - Deliver and verify: not applicable until the release workflow exists
 
