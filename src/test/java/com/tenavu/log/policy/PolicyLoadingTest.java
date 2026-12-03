@@ -5,6 +5,7 @@
 package com.tenavu.log.policy;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -135,15 +136,8 @@ class PolicyLoadingTest {
         head + "description: [x]",
         head + "names: { other: [a] }",
         head + "names: { personal: [a, a] }",
-        head + "detectors: [{ id: a, class: personal }]",
-        head + "detectors: [{ id: A-b, class: personal, regex: x }]",
-        head + "detectors: [{ id: a, class: other, regex: x }]",
-        head + "detectors: [{ id: a, class: personal, regex: '' }]",
-        head + "detectors: [{ id: a, class: personal, regex: x, checksum: { algorithm: crc } }]",
-        head + "detectors: [{ id: a, class: personal, regex: x, checksum: { algorithm: mod11 } }]",
-        head + "detectors: [{ id: a, class: personal, regex: x, checksum: { algorithm: luhn, weights: [1] } }]",
-        head + "detectors: [{ id: a, class: personal, regex: x, checksum: { algorithm: mod11, weights: [] } }]",
-        head + "detectors: [{ id: a, class: personal, regex: x, checksum: { algorithm: mod11, weights: [0] } }]");
+        head + "detectors: []",
+        head + "detectors: [{ id: a, class: personal, regex: x }]");
   }
 
   @ParameterizedTest
@@ -183,6 +177,11 @@ class PolicyLoadingTest {
         name: acme-uk
         description: x
         names: { secret: [s], pci: [p], personal: [q] }
+        """;
+    // Only a shipped pack has patterns: the schema knows it by the name without '-'.
+    String shipped = """
+        tenavu_pack: 1
+        name: uk
         detectors:
           - { id: a, class: pci, regex: x, checksum: { algorithm: luhn } }
           - { id: b, class: secret, regex: y, checksum: { algorithm: mod97 } }
@@ -190,6 +189,7 @@ class PolicyLoadingTest {
         """;
     assertTrue(schemaAccepts("policy", policy));
     assertTrue(schemaAccepts("pack", pack));
+    assertTrue(schemaAccepts("pack", shipped));
     assertDoesNotThrow(() -> new Fixture(root)
         .company("acme-base", "")
         .file("tenavu/policy.yaml", policy)
@@ -197,15 +197,44 @@ class PolicyLoadingTest {
         .load());
   }
 
-  /** What the schema cannot say: the YAML and the regular expression must be readable. */
+  /** What the schema cannot say: the YAML must be readable. */
   @Test
   @DisplayName("Invalid file: unreadable")
-  void unreadableYamlOrExpression() {
+  void unreadableYaml() {
     assertNames(failure(new Fixture(root.resolve("yaml")).file("tenavu/policy.yaml", "a: [")), "policy.yaml");
     assertNames(failure(new Fixture(root.resolve("twice")).file("tenavu/policy.yaml",
         "tenavu_policy: 1\nmode: strict\nmode: default")), "policy.yaml");
-    assertNames(failure(new Fixture(root.resolve("regex")).policy("packs: [acme-uk]")
-        .pack("acme-uk", "acme-uk", "detectors: [{ id: a, class: personal, regex: '(' }]")), "acme-uk.yaml");
+  }
+
+  @Test
+  @DisplayName("Company pack with a pattern")
+  void companyPackWithAPattern() {
+    assertRejectsDetectors("detectors: [{ id: a, class: personal, regex: x }]");
+  }
+
+  @Test
+  @DisplayName("Empty detectors")
+  void companyPackWithEmptyDetectors() {
+    assertRejectsDetectors("detectors: []");
+  }
+
+  @Test
+  @DisplayName("Unlisted pack with a pattern")
+  void unlistedPackWithAPattern() {
+    DataPolicy policy = new Fixture(root)
+        .pack("acme-uk", "acme-uk", "names: { personal: [staffNumber] }\ndetectors: []")
+        .load();
+
+    assertEquals(Fixture.map("staffNumber", "7"),
+        policy.mask(Section.CONTENT, Fixture.map("staffNumber", "7")).value());
+  }
+
+  private void assertRejectsDetectors(String detectors) {
+    PolicyException error = failure(new Fixture(root).pack("acme-uk", "acme-uk", detectors).policy("packs: [acme-uk]"));
+
+    assertNames(error, "field names only");
+    assertNames(error, "file:");
+    assertNames(error, "tenavu/packs/acme-uk.yaml");
   }
 
   private static boolean schemaAccepts(String kind, String yaml) throws IOException {
@@ -215,30 +244,5 @@ class PolicyLoadingTest {
       Object parsed = new Load(LoadSettings.builder().build()).loadFromString(yaml);
       return schema.validate(VectorRunner.JSON.valueToTree(parsed)).isEmpty();
     }
-  }
-
-  @ParameterizedTest
-  @DisplayName("Unbounded repetition of a group")
-  @org.junit.jupiter.params.provider.ValueSource(strings = {
-      "(x+x+)+y", "(?:ab)*c", "(a|b){2,}", "((a)b)++", "(?:[)]a)+?", "(a)\\1+",
-      "(?x)((x+) +) +y", "(?x)(x+x+) +y", "(?x)#[\\n(x+x+)+y", "(?x:(x+x+) +)y", "(?ix)ab"})
-  void unboundedRepetitionOfAGroup(String regex) {
-    PolicyException error = failure(packWithRegex(root, regex));
-
-    assertNames(error, "tenavu/packs/acme-uk.yaml");
-    assertNames(error, "unbounded");
-  }
-
-  @ParameterizedTest
-  @org.junit.jupiter.params.provider.ValueSource(strings = {
-      "(?:ab){1,20}", "x+(?:y){3}", "[)]+", "\\)+", "\\Q)+\\E", "\\p{L}{2,}", "[a-z&&[^)]]*", "(?:a)?b*", "(?i)ab", "(?-x)a b", "[(?x]+", "\\(?x"})
-  void boundedOrSingleClassRepetitionLoads(String regex) {
-    assertDoesNotThrow(() -> packWithRegex(root, regex).load());
-  }
-
-  private static Fixture packWithRegex(Path directory, String regex) {
-    return new Fixture(directory)
-        .pack("acme-uk", "acme-uk", "detectors:\n  - { id: x, class: personal, regex: '" + regex + "' }\n")
-        .policy("packs: [acme-uk]");
   }
 }

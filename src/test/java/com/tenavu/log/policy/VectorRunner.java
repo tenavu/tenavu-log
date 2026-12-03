@@ -1,6 +1,6 @@
 /*
- * Runs the contract's masking vectors against the engine (vectors/README.md): each case builds
- * its layers as files on a classpath and masks its input.
+ * Runs the contract's vectors against the engine (vectors/README.md): each case builds its files
+ * on a classpath, then masks its input ("masking") or only loads its pack ("packs").
  */
 package com.tenavu.log.policy;
 
@@ -48,9 +48,15 @@ final class VectorRunner {
     }
     for (Path file : files) {
       int count = 0;
-      for (JsonNode vector : JSON.readTree(file.toFile()).get("cases")) {
-        String id = vector.get("id").asText();
-        run(vector, work.resolve(id), failures);
+      JsonNode content = JSON.readTree(file.toFile());
+      String kind = content.path("kind").asText();
+      for (JsonNode vector : content.get("cases")) {
+        Path directory = work.resolve(vector.get("id").asText());
+        switch (kind) {
+          case "masking" -> mask(vector, directory, failures);
+          case "packs" -> load(vector, directory, failures);
+          default -> throw new AssertionError("unknown kind of vectors '" + kind + "' in " + file);
+        }
         count++;
       }
       executed.put(file.getFileName().toString(), count);
@@ -58,7 +64,25 @@ final class VectorRunner {
     return new Report(executed, failures);
   }
 
-  private static void run(JsonNode vector, Path work, List<String> failures) throws IOException {
+  private static void load(JsonNode vector, Path work, List<String> failures) {
+    JsonNode pack = vector.get("pack");
+    String name = pack.get("name").asText();
+    Fixture fixture = new Fixture(work)
+        .file("tenavu/packs/" + name + ".yaml", pack.toString())
+        .policy("packs: [" + name + "]");
+    boolean loads;
+    try {
+      fixture.load();
+      loads = true;
+    } catch (PolicyException e) {
+      loads = false;
+    }
+    if (loads != vector.get("expected").get("loads").asBoolean()) {
+      failures.add(vector.get("id").asText() + " (load): expected loads=" + !loads + " but was " + loads);
+    }
+  }
+
+  private static void mask(JsonNode vector, Path work, List<String> failures) throws IOException {
     String id = vector.get("id").asText();
     Fixture fixture = new Fixture(work);
     ObjectNode application = vector.has("policy") ? vector.get("policy").deepCopy() : null;
@@ -79,6 +103,10 @@ final class VectorRunner {
       vector.get("environment").fields().forEachRemaining(
           e -> fixture.property(e.getKey(), e.getValue().asText()));
     }
+    if (vector.has("company_packs")) {
+      vector.get("company_packs").fields().forEachRemaining(
+          e -> fixture.file("tenavu/packs/" + e.getKey() + ".yaml", e.getValue().toString()));
+    }
     Files.createDirectories(work);
     DataPolicy policy = fixture.load();
 
@@ -95,6 +123,15 @@ final class VectorRunner {
             ? policy.maskJson(section, JSON.writeValueAsString(input))
             : policy.mask(section, JSON.treeToValue(input, Object.class));
         actual.set(section.path(), JSON.valueToTree(masked.value()));
+        paths.addAll(masked.paths());
+      }
+      // Attributes are given as a map only: the engine takes no JSON text for them.
+      JsonNode attributes = vector.get("input").get("attributes");
+      if (attributes != null) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> map = JSON.treeToValue(attributes, Map.class);
+        Masked masked = policy.maskAttributes(map);
+        actual.set("attributes", JSON.valueToTree(masked.value()));
         paths.addAll(masked.paths());
       }
       compare(id + (asText ? " (JSON text)" : " (maps)"), vector.get("expected"), actual, paths, failures);

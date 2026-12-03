@@ -26,7 +26,7 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
-/** Contract section 2, "Layers", "How layers combine" and "Country packs". One use only. */
+/** Contract section 2, "Layers", "How layers combine", "Packs" and "Company packs". One use only. */
 final class PolicyLoader {
 
   private static final String APPLICATION_POLICY = "tenavu/policy.yaml";
@@ -261,6 +261,10 @@ final class PolicyLoader {
         throw new PolicyException("A company pack cannot take the name of the shipped pack '" + name + "': " + url);
       }
       requireCompanyName(name, url.toString());
+      // Only shipped packs have patterns: they are reviewed with the module. Rejected unread.
+      if (root.containsKey("detectors")) {
+        throw new PolicyException("A company pack lists field names only; remove 'detectors' from " + url);
+      }
     }
     if (root.containsKey("description")) {
       file.string(root.get("description"), "description");

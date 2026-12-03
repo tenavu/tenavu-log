@@ -22,10 +22,19 @@ pinned=src/test/resources/contract
 commit=$(tr -d '[:space:]' < "$pinned/commit")
 git -C "$contract" cat-file -e "$commit^{commit}"
 
-# Every schema and masking vector of the commit, plus the shipped pack: "<contract path> <copy>".
+# A vector folder this script does not know would be skipped without a word. The error table
+# vectors are left out on purpose: nothing here runs them yet.
+unknown=$(git -C "$contract" ls-tree -d --name-only "$commit" vectors/ |
+  grep -vxE 'vectors/(masking|packs|errors)' || true)
+[[ -z $unknown ]] || {
+  echo "vector folders not copied: $unknown" >&2
+  exit 1
+}
+
+# Every schema, masking vector and pack vector of the commit, plus the shipped pack: "<contract path> <copy>".
 files=$(
   echo "packs/uk.yaml src/main/resources/com/tenavu/log/packs/uk.yaml"
-  git -C "$contract" ls-tree --name-only "$commit" schemas/ vectors/masking/ vectors/vectors.schema.json |
+  git -C "$contract" ls-tree --name-only "$commit" schemas/ vectors/masking/ vectors/packs/ vectors/vectors.schema.json |
     while read -r path; do echo "$path $pinned/$path"; done
 )
 

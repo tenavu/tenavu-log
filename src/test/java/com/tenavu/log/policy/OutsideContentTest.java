@@ -65,6 +65,36 @@ class OutsideContentTest {
   }
 
   @Test
+  @DisplayName("Other service and severity keys")
+  void otherServiceAndSeverityKeys() {
+    assertMasked(policy(""),
+        map("service.namespace", "a@example.com", "severity_detail.contact", "b@example.com"),
+        map("service.namespace", "[REDACTED]", "severity_detail.contact", "[REDACTED]"),
+        "service.namespace", "severity_detail.contact");
+  }
+
+  @Test
+  @DisplayName("Last segment")
+  void floorNameInTheLastSegment() {
+    assertMasked(policy(""), map("service.token", "abc123", "http.request.header.authorization", "abc123"),
+        map(), "service.token", "http.request.header.authorization");
+  }
+
+  @Test
+  @DisplayName("Floor name elsewhere in the key")
+  void floorNameElsewhereInTheKey() {
+    Map<String, Object> input = map("app.token.type", "opaque", "app.tokenizer", "opaque");
+
+    assertMasked(policy(""), input, input);
+  }
+
+  @Test
+  @DisplayName("Card number and floor name in one key")
+  void cardNumberAndFloorNameInOneKey() {
+    assertMasked(policy(""), map("com.acme.4111111111111111.token", "x"), map());
+  }
+
+  @Test
   @DisplayName("Strict mode and body")
   void strictModeAndBody() {
     assertMasked(policy("mode: strict"), map("body", "mail a@example.com sent", "http.route", "/orders", "n.x", 3),
@@ -154,16 +184,15 @@ class OutsideContentTest {
 
   @Test
   void onlySingleValuesOfAcceptedTypesPassUnderEnvelopeKeys() {
-    Object custom = new Object();
     assertMasked(policy("mode: default"),
-        map("service.config", custom, "service.opt", java.util.Optional.of("s3cret"),
-            "service.sb", new StringBuilder("Bearer abcdefghijklmnop"), "severity_number", 9,
+        map("service.name", new Object(), "service.version", java.util.Optional.of("s3cret"),
+            "trace_id", new StringBuilder("Bearer abcdefghijklmnop"), "severity_number", 9,
             "tenavu.truncated", true, "tenavu.masked_fields",
             java.util.List.of(map("password", "s3cret"))),
-        map("service.config", "[REDACTED]", "service.opt", "[REDACTED]", "service.sb", "[REDACTED]",
+        map("service.name", "[REDACTED]", "service.version", "[REDACTED]", "trace_id", "[REDACTED]",
             "severity_number", new BigDecimal(9), "tenavu.truncated", true,
             "tenavu.masked_fields", "[REDACTED]"),
-        "service.config", "service.opt", "service.sb", "tenavu.masked_fields");
+        "service.name", "service.version", "trace_id", "tenavu.masked_fields");
   }
 
   @Test

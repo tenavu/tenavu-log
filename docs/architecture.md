@@ -53,13 +53,14 @@ sequenceDiagram
 | `TextMasker` | detectors inside one string, overlaps, actions, `hash` |
 | `CoreDetectors`, `Detector`, `PanScanner`, `Checksums` | the contract's detectors |
 | `Names`, `PathPattern`, `JsonInput` | field names, policy paths, JSON reading |
+| `Repetitions` | rejects a shipped pattern that repeats a group without bound |
 
 `src/main/resources/com/tenavu/log/packs/uk.yaml` is the shipped pack.
 
 ## Sources of truth and limits
 
-- Behaviour: the [contract](https://github.com/tenavu/tenavu-contract/blob/5a53061/docs/contract.md)
-  section 2 and `openspec/`. The `uk` pack, the schemas and the masking vectors are copied at a
+- Behaviour: the [contract](https://github.com/tenavu/tenavu-contract/blob/7ea0aac/docs/contract.md)
+  section 2 and `openspec/`. The `uk` pack, the schemas and the masking and pack vectors are copied at a
   pinned commit; the vectors run in the tests.
 - One loaded policy is immutable and shared; per-call state lives in `Masking`.
 - Limits of the masking itself: [README](../README.md#what-the-floor-does-not-cover).
