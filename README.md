@@ -50,7 +50,10 @@ contract's list ("What the floor does not cover"). In short, these can pass:
 - a card number glued to other digits, or split by anything but one space or hyphen;
 - data used as an object key (only the floor detectors run on keys);
 - free text in `body` and `exception.message` that no detector matches;
-- compressed IPv6 addresses.
+- compressed IPv6 addresses;
+- a floor name that is not the last part of an attribute key (`app.token.type`);
+- a dotted key inside `content` or `payload` (`content.db.password` passes in `default` mode: keys
+  there are matched whole).
 
 Also in this engine:
 

@@ -34,7 +34,7 @@ final class PolicyLoader {
   private static final String COMPANY_PACKS = "tenavu/packs/";
   /** Read through this class, never through the application's classpath (design D9). */
   private static final String SHIPPED_PACKS = "/com/tenavu/log/packs/";
-  private static final Set<String> SHIPPED = Set.of("uk");
+  static final Set<String> SHIPPED = Set.of("uk");
   private static final String YAML = ".yaml";
 
   private static final String MODE_PROPERTY = "tenavu.policy.mode";

@@ -222,7 +222,9 @@ class PolicyLoadingTest {
   @DisplayName("Unlisted pack with a pattern")
   void unlistedPackWithAPattern() {
     DataPolicy policy = new Fixture(root)
-        .pack("acme-uk", "acme-uk", "names: { personal: [staffNumber] }\ndetectors: []")
+        .pack("acme-uk", "acme-uk",
+            "names: { personal: [staffNumber] }\ndetectors: [{ id: a, class: personal, regex: x }]")
+        .policy("packs: [uk]")
         .load();
 
     assertEquals(Fixture.map("staffNumber", "7"),

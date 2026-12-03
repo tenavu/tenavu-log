@@ -22,15 +22,17 @@ import org.snakeyaml.engine.v2.api.LoadSettings;
 class ShippedPackTest {
 
   @Test
-  void noPatternOfTheShippedPackIsUnbounded() throws IOException {
-    try (InputStream in = ShippedPackTest.class.getResourceAsStream("/com/tenavu/log/packs/uk.yaml")) {
-      Map<?, ?> pack = (Map<?, ?>) new Load(LoadSettings.builder().build()).loadFromInputStream(in);
-      List<?> detectors = (List<?>) pack.get("detectors");
-
-      assertFalse(detectors.isEmpty());
-      for (Object detector : detectors) {
-        String regex = (String) ((Map<?, ?>) detector).get("regex");
-        assertFalse(Repetitions.unboundedOverAGroup(regex), regex);
+  void noPatternOfAShippedPackIsUnbounded() throws IOException {
+    assertFalse(PolicyLoader.SHIPPED.isEmpty());
+    for (String name : PolicyLoader.SHIPPED) {
+      try (InputStream in = ShippedPackTest.class.getResourceAsStream("/com/tenavu/log/packs/" + name + ".yaml")) {
+        Map<?, ?> pack = (Map<?, ?>) new Load(LoadSettings.builder().build()).loadFromInputStream(in);
+        // A shipped pack may list names only.
+        List<?> detectors = pack.containsKey("detectors") ? (List<?>) pack.get("detectors") : List.of();
+        for (Object detector : detectors) {
+          String regex = (String) ((Map<?, ?>) detector).get("regex");
+          assertFalse(Repetitions.unboundedOverAGroup(regex), name + ": " + regex);
+        }
       }
     }
   }

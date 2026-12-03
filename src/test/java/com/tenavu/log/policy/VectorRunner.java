@@ -126,13 +126,17 @@ final class VectorRunner {
         paths.addAll(masked.paths());
       }
       // Attributes are given as a map only: the engine takes no JSON text for them.
-      JsonNode attributes = vector.get("input").get("attributes");
+      JsonNode attributes = asText ? null : vector.get("input").get("attributes");
       if (attributes != null) {
         @SuppressWarnings("unchecked")
         Map<String, Object> map = JSON.treeToValue(attributes, Map.class);
         Masked masked = policy.maskAttributes(map);
         actual.set("attributes", JSON.valueToTree(masked.value()));
         paths.addAll(masked.paths());
+      }
+      // An attributes-only case has nothing to compare in the text pass.
+      if (asText && vector.get("input").has("attributes")) {
+        continue;
       }
       compare(id + (asText ? " (JSON text)" : " (maps)"), vector.get("expected"), actual, paths, failures);
     }
