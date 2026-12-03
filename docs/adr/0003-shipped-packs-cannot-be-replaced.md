@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-02). The rule is in the contract, section 2 "Country packs".
+Accepted (2026-12-02). The rule is in the contract, section 2 "Shipped and company names".
 
 ## Context
 

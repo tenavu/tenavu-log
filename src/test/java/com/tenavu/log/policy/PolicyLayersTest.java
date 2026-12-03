@@ -1,4 +1,4 @@
-/* Contract section 2, "Layers", "How layers combine" and "Country packs". */
+/* Contract section 2, "Layers", "How layers combine", "Packs" and "Company packs". */
 package com.tenavu.log.policy;
 
 import static com.tenavu.log.policy.Fixture.map;
@@ -20,7 +20,6 @@ class PolicyLayersTest {
 
   private static final String ACME_PACK = """
       names: { personal: [staffNumber] }
-      detectors: [{ id: acme_ref, class: personal, regex: 'ACME-[0-9]{4}' }]
       """;
 
   private static Object mask(DataPolicy policy, Object value) {
@@ -99,8 +98,8 @@ class PolicyLayersTest {
   void companyPack() {
     DataPolicy policy = new Fixture(root).pack("acme-uk", "acme-uk", ACME_PACK).policy("packs: [acme-uk]").load();
 
-    assertEquals(map("staffNumber", "[REDACTED]", "note", "ref [REDACTED]"),
-        mask(policy, map("staffNumber", "7", "note", "ref ACME-1234")));
+    assertEquals(map("staffNumber", "[REDACTED]", "note", "ok"),
+        mask(policy, map("staffNumber", "7", "note", "ok")));
   }
 
   @Test

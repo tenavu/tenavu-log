@@ -1,7 +1,7 @@
 # tenavu-log
 
 Structured logging connector for Mule 4, part of the tenavu family. It follows the
-[tenavu contract](https://github.com/tenavu/tenavu-contract/blob/5a53061/docs/contract.md).
+[tenavu contract](https://github.com/tenavu/tenavu-contract/blob/7ea0aac/docs/contract.md).
 
 **Status: not usable from Mule yet.** What exists is the data policy engine in plain Java, which
 the log operation and the scope will call. Nothing is published.
@@ -31,11 +31,12 @@ Configuration, all optional:
 |---|---|
 | `tenavu/policy.yaml` on the classpath | the application policy |
 | `tenavu/policies/<name>.yaml` | company policies, named in `extends` |
-| `tenavu/packs/<name>.yaml` | company packs, named in `packs`; the name needs a `-` (`acme-uk`) |
+| `tenavu/packs/<name>.yaml` | company packs, named in `packs`; field names only, and the name needs a `-` (`acme-uk`) |
 | `tenavu.policy.mode` | `default` or `strict`; anything else stops the load |
 | `tenavu.policy.hash_key` | the key of `hash`; without it, values are redacted |
 
-The `uk` pack ships in the jar and cannot be replaced.
+The `uk` pack ships in the jar and cannot be replaced. Only it and the core have patterns: a listed
+company pack with a `detectors` key, even an empty one, stops the load.
 
 In YAML flow style, quote a path that has `[]`: `{ path: "content.items[].email", class: personal }`.
 
@@ -49,22 +50,26 @@ contract's list ("What the floor does not cover"). In short, these can pass:
 - a card number glued to other digits, or split by anything but one space or hyphen;
 - data used as an object key (only the floor detectors run on keys);
 - free text in `body` and `exception.message` that no detector matches;
-- compressed IPv6 addresses.
+- compressed IPv6 addresses;
+- a floor name that is not the last part of an attribute key (`app.token.type`);
+- a dotted key inside `content` or `payload` (`content.db.password` passes in `default` mode: keys
+  there are matched whole).
 
 Also in this engine:
 
-- Two keys of one object that mask to the same text collide, and the later value wins (open in
-  [tenavu-contract#3](https://github.com/tenavu/tenavu-contract/issues/3)).
+- Two keys of one object that mask to the same text collide: one survives, and which one is not
+  defined.
 - Only the types above are accepted; anything else, a structure that contains itself or is deeper
   than 256 levels, and a number over 1000 digits become `"[REDACTED]"`. In maps only that value is
   lost; `maskJson` redacts the whole text when a number is over 1000 digits or the nesting is over
   1000 levels (the JSON reader's limits).
-- There is no limit on input size and no time budget for pack patterns. A pattern that repeats a
-  group without bound (`(…)+`, `(…){2,}`) or turns on comments mode (`(?x)`) stops the load, but a bounded one can still backtrack
-  for a long time: review the patterns of a company pack as code.
+- There is no limit on input size and no time budget for the detectors.
 - Top-level attribute keys are returned as given; the engine does not validate them.
-- The contract lets every `service.*` and `severity_*` value pass: do not put application data
-  under those prefixes.
+- A top-level attribute is removed when its key, or the last dot-separated part of it, is a floor
+  name (`service.token`). A floor name of several parts under a prefix (`com.acme.api.key`) is not
+  caught.
+- Only exact envelope keys pass whole (`service.name`, `service.version`, `severity_text`,
+  `severity_number` among them): do not put application data in them.
 
 ## Build
 
@@ -74,7 +79,7 @@ Java 17 and Maven 3.9.
 mvn clean verify
 ```
 
-The files copied from `tenavu-contract` (the `uk` pack, schemas, masking vectors) are pinned to
+The files copied from `tenavu-contract` (the `uk` pack, schemas, masking and pack vectors) are pinned to
 the commit in `src/test/resources/contract/commit`. To check the copies, with a checkout of that
 repository:
 

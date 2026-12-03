@@ -47,10 +47,11 @@ final class Masking {
 
   private static final String USER_ID = "user.id";
   private static final String MASKED_FIELDS = "tenavu.masked_fields";
+  /** Exact keys: any other key, "service." and "severity_" ones too, is masked. */
   private static final Set<String> ENVELOPE = Set.of(
-      "timestamp", "trace_id", "span_id", "deployment.environment.name", "tenavu.contract.version",
+      "timestamp", "severity_text", "severity_number", "trace_id", "span_id", "service.name",
+      "service.version", "deployment.environment.name", "tenavu.contract.version",
       "tenavu.correlation_id", MASKED_FIELDS, "tenavu.truncated");
-  private static final List<String> ENVELOPE_PREFIXES = List.of("severity_", "service.");
 
   private final Rules rules;
   private final TextMasker text;
@@ -281,15 +282,16 @@ final class Masking {
       }
       Object value = entry.getValue();
       // A key the floor would change is dropped with its value, and the key is not recorded.
-      // This comes first: no envelope prefix lets a card number or a secret through in a key.
+      // This comes first: such a key is not recorded even when it also ends in a floor name.
       if (!unchangedByFloor(key)) {
         continue;
       }
-      if (ENVELOPE.contains(key) || ENVELOPE_PREFIXES.stream().anyMatch(key::startsWith)) {
+      if (ENVELOPE.contains(key)) {
         out.put(key, envelope(key, value));
         continue;
       }
-      if (Names.isFloor(key)) {
+      // The whole key or its last segment: "client.secret" and "service.token" alike.
+      if (Names.isFloor(key) || Names.isFloor(key.substring(key.lastIndexOf('.') + 1))) {
         paths.add(key);
         continue;
       }

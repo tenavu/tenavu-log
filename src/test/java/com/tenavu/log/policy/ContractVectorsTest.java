@@ -5,6 +5,7 @@ package com.tenavu.log.policy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,15 +32,22 @@ import org.junit.jupiter.api.io.TempDir;
 class ContractVectorsTest {
 
   private static final Path VECTORS = Path.of("src/test/resources/contract/vectors/masking");
+  private static final Path PACK_VECTORS = Path.of("src/test/resources/contract/vectors/packs");
 
   @TempDir
   static Path work;
 
-  private static VectorRunner.Report report;
+  /** The cases executed, by pinned file path, and the mismatches. */
+  private static final VectorRunner.Report report =
+      new VectorRunner.Report(new LinkedHashMap<>(), new ArrayList<>());
 
   @BeforeAll
   static void runVectors() throws IOException {
-    report = VectorRunner.run(VECTORS, work.resolve("pinned"));
+    for (Path folder : List.of(VECTORS, PACK_VECTORS)) {
+      VectorRunner.Report run = VectorRunner.run(folder, work.resolve(folder.getFileName().toString()));
+      run.executed().forEach((file, count) -> report.executed().put(folder.resolve(file).toString(), count));
+      report.failures().addAll(run.failures());
+    }
   }
 
   @Test
@@ -47,9 +56,9 @@ class ContractVectorsTest {
     assertEquals(List.of(), report.failures());
     Map<String, Integer> listed = new LinkedHashMap<>();
     for (String file : pinnedChecksums().keySet()) {
-      if (file.startsWith("src/test/resources/contract/vectors/masking/")) {
+      if (file.startsWith(VECTORS + "/") || file.startsWith(PACK_VECTORS + "/")) {
         JsonNode cases = VectorRunner.JSON.readTree(Path.of(file).toFile()).get("cases");
-        listed.put(Path.of(file).getFileName().toString(), cases.size());
+        listed.put(file, cases.size());
       }
     }
     assertFalse(listed.isEmpty());
@@ -64,9 +73,11 @@ class ContractVectorsTest {
           .digest(Files.readAllBytes(Path.of(pinned.getKey())));
       assertEquals(pinned.getValue(), HexFormat.of().formatHex(digest), pinned.getKey());
     }
-    try (Stream<Path> present = Files.list(VECTORS)) {
-      assertTrue(present.map(Path::toString).allMatch(pinnedChecksums()::containsKey),
-          "a vector file is not in files.sha256");
+    for (Path folder : List.of(VECTORS, PACK_VECTORS)) {
+      try (Stream<Path> present = Files.list(folder)) {
+        assertTrue(present.map(Path::toString).allMatch(pinnedChecksums()::containsKey),
+            "a vector file is not in files.sha256");
+      }
     }
   }
 
@@ -85,10 +96,33 @@ class ContractVectorsTest {
   }
 
   @Test
+  @DisplayName("A case does not match: a pack that loads against the expectation")
+  void aWrongPackExpectationFailsNamingTheCase() throws IOException {
+    Path altered = Files.createDirectories(work.resolve("pack-vectors"));
+    Files.writeString(altered.resolve("company.json"), """
+        {"kind": "packs", "cases": [{"id": "wrong-pack",
+          "pack": {"tenavu_pack": 1, "name": "acme-uk"}, "expected": {"loads": false}}]}
+        """);
+
+    List<String> failures = VectorRunner.run(altered, work.resolve("pack")).failures();
+
+    assertEquals(1, failures.size(), failures.toString());
+    assertTrue(failures.get(0).startsWith("wrong-pack "), failures.toString());
+  }
+
+  @Test
+  void anUnknownKindOfVectorsFails() throws IOException {
+    Path altered = Files.createDirectories(work.resolve("kind-vectors"));
+    Files.writeString(altered.resolve("errors.json"), "{\"kind\": \"errors\", \"cases\": [{\"id\": \"x\"}]}");
+
+    assertThrows(AssertionError.class, () -> VectorRunner.run(altered, work.resolve("kind")));
+  }
+
+  @Test
   void aLostTrailingZeroFails() throws IOException {
     Path altered = Files.createDirectories(work.resolve("zero-vectors"));
     Files.writeString(altered.resolve("zero.json"), """
-        {"cases": [{"id": "trailing-zero", "input": {"content": {"amount": 1.5}},
+        {"kind": "masking", "cases": [{"id": "trailing-zero", "input": {"content": {"amount": 1.5}},
           "expected": {"content": {"amount": 1.50}, "masked_fields": []}}]}
         """);
 
