@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-02), with one point open before the log operation.
+Accepted (2026-12-02). The class loader point, open until the log operation, is closed below.
 
 ## Context
 
@@ -20,6 +20,19 @@ properties. The engine takes a `ClassLoader` and a property lookup.
 - Measured on Mule EE 4.9.24 (MUnit embedded container): an extension reads the application's own
   files and properties at initialisation, and can fail the deployment. A secure property resolves
   only as `secure::tenavu.policy.hash_key`.
-- Files of a company jar are **not** visible to the extension's class loader. They are visible
-  through the runtime's internal `MuleContext.getExecutionClassLoader()`, or when the application
-  declares the jar in `sharedLibraries`. **Open:** which of the two the extension uses.
+- Files of a company jar are **not** visible to the extension's class loader.
+
+## Company files: the application's class loader
+
+The extension reads the policy through `MuleContext.getExecutionClassLoader()`.
+
+- It is the only way found that needs nothing from the application: the alternative, declaring
+  the company jar in `sharedLibraries`, is a build setting every application would have to get
+  right, and a mistake there is silent.
+- It is internal API (`mule-core`, provided, and `MuleContext` is deprecated): every new runtime
+  version needs the company-jar test (`src/it/company-policy`), which also shows that the
+  extension's own class loader does not see the file.
+- A silent fall back to the defaults is made visible: the log says which `tenavu/policy.yaml`
+  was loaded, or that none was found.
+- The loaded policy is cached by that class loader (weak key), so an application with many
+  operations loads it once.

@@ -1,0 +1,4 @@
+# The encrypted form of a synthetic test value.
+tenavu:
+  policy:
+    hash_key: "![7XcRy5aYNVFaa3ELhGx09nn1J6euhXLJ88IVgksbCt8=]"

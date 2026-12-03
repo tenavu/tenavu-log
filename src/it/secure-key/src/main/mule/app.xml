@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The key that opens secure.yaml is a synthetic test value, kept here on purpose. -->
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties"
+      xmlns:tenavu-log="http://tenavu.com/schema/mule/tenavu-log"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd
+        http://tenavu.com/schema/mule/tenavu-log http://tenavu.com/schema/mule/tenavu-log/current/mule-tenavu-log.xsd">
+
+  <global-property name="mule.key" value="synthetic-key-16" doc:name="Test key of the secure file"/>
+  <configuration-properties file="app.properties" doc:name="Application properties"/>
+  <secure-properties:config name="secure" file="secure.yaml" key="${mule.key}" doc:name="Secure properties">
+    <secure-properties:encrypt algorithm="AES" mode="CBC"/>
+  </secure-properties:config>
+
+  <flow name="log-flow">
+    <tenavu-log:log-to-target level="DEBUG" message="secure" target="event" doc:name="Log with hash"
+      content="#[{loyaltyId: 'synthetic-loyalty'}]" payload="#[{orderId: 'A-1'}]"/>
+  </flow>
+</mule>

@@ -1,14 +1,121 @@
 # tenavu-log
 
-Structured logging connector for Mule 4, part of the tenavu family. It follows the
-[tenavu contract](https://github.com/tenavu/tenavu-contract/blob/7ea0aac/docs/contract.md).
+Structured logging for Mule 4, part of the tenavu family: a Mule extension (Java SDK) that writes
+one line of JSON per event, masked before it is written. It follows the
+[tenavu contract](https://github.com/tenavu/tenavu-contract/blob/eba2377/docs/contract.md).
 
-**Status: not usable from Mule yet.** What exists is the data policy engine in plain Java, which
-the log operation and the scope will call. Nothing is published.
+**Status: nothing is published.** Build it from source.
+
+## Installing
+
+Needs Mule 4.9 or later and Java 17. After `mvn clean install` here, add to the application's
+`pom.xml`:
+
+```xml
+<dependency>
+  <groupId>com.tenavu</groupId>
+  <artifactId>tenavu-log-connector</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <classifier>mule-plugin</classifier>
+</dependency>
+```
+
+XML prefix `tenavu-log`, namespace `http://tenavu.com/schema/mule/tenavu-log`. There is no
+configuration element to declare.
+
+## Operations
+
+| Operation | What it does |
+|---|---|
+| `tenavu-log:log` | writes one event; the Mule message is not changed |
+| `tenavu-log:log-to-target` | writes the same event and returns it as `application/json`, also when the level is not enabled. Use `target`: without it the event replaces the payload |
+
+```xml
+<tenavu-log:log message="Order received" eventName="orders.order_received" tracePoint="START"
+    content="#[payload]" attributes="#[{'http.request.method': attributes.method}]"/>
+
+<tenavu-log:log-to-target level="ERROR" message="#[error.description]" target="event"/>
+```
+
+| Parameter | Event field | Note |
+|---|---|---|
+| `level` | `severity_text`, `severity_number` | `TRACE`, `DEBUG`, `INFO` (default), `WARN`, `ERROR`; anything else is `INFO`, with a warning |
+| `message` | `body` | required; null or empty gives an empty body |
+| `eventName` | `otel.event.name` | lowercase and dotted; `tenavu.audit` is refused |
+| `tracePoint` | `tenavu.trace_point` | `START`, `END`, `BEFORE_REQUEST`, `AFTER_REQUEST`, `FLOW`, `EXCEPTION` |
+| `processStage` | `tenavu.process.stage` | |
+| `outcome` | `tenavu.outcome` | lowercase snake_case |
+| `content` | `tenavu.content` | read by its media type, see below. An expression |
+| `payload` | `tenavu.payload` | read only at `TRACE` or `DEBUG` with `tenavu.payload.enabled=true`. An expression |
+| `attributes` | top-level fields | a map with dotted keys; `tenavu.*`, `otel.*`, `trace_id`, `span_id`, the fields the operation fills and what the event schema rejects are left out |
+| `target`, `targetValue` | | `log-to-target` only, as in any Mule operation |
+
+The event also holds `timestamp`, `service.name` (the application name), `service.version`,
+`deployment.environment.name`, `tenavu.contract.version`, `tenavu.correlation_id`,
+`tenavu.flow.name` (in a sub-flow, the sub-flow's name), `tenavu.masked_fields` and
+`tenavu.truncated`. It is written to the logger `tenavu.log` at its level, as the whole log
+message, so the application's `log4j2.xml` decides level and destination. The operations' own
+warnings go to the logger `com.tenavu.log`, once per operation element, field and rule.
+
+## Properties
+
+| Property | Required | What |
+|---|---|---|
+| `tenavu.environment.name` | yes | `deployment.environment.name`; absent or empty fails the deployment |
+| `tenavu.service.version` | no | `service.version` |
+| `tenavu.payload.enabled` | no | `true` or `false` (default); any other value fails the deployment |
+| `tenavu.policy.mode` | no | `default` or `strict`; anything else fails the deployment |
+| `tenavu.policy.hash_key` | no | the key of `hash`, read as `secure::tenavu.policy.hash_key` and, when that is absent, as the plain property (a platform's protected property); without it, values are redacted |
+
+A policy or pack that cannot load fails the deployment. The log says which `tenavu/policy.yaml`
+was loaded, or that none was found.
+
+## How content and payload are read
+
+| Media type | Read as |
+|---|---|
+| `application/json`, `*+json` | JSON, masked by structure |
+| `application/java` | maps, lists, strings, numbers, booleans and nulls, masked by structure; anything else (a date, a stream) is `[REDACTED]` at its place |
+| `text/plain` | one string |
+| anything else (`text/xml`, `application/xml`, `text/json`, CSV) | `[REDACTED]` |
+
+## Limits
+
+- A JSON or text `content` or `payload` over 1 MiB is not parsed and becomes `[REDACTED]`. Java
+  values are not bounded: a large one is masked whole on the flow's thread.
+- An event is at most 7168 bytes; above that `tenavu.payload`, `tenavu.content` and
+  `exception.stacktrace` are dropped, in that order, and `tenavu.truncated` is `true`.
+- A stream that is not repeatable is not read, so that the next processor still can: it becomes
+  `[REDACTED]`. Use a repeatable streaming strategy for what you want logged.
+- The media type decides, so check what a source declares. The File connector 1.5.3 gives a
+  `.json` file `text/json`, which is not read: set `outputMimeType="application/json"`.
+- `content` and `payload` take expressions. A literal (`content="note"`) is read by Mule as the
+  name of a global element, and the operation fails: write `content="#['note']"`.
+- Mule hands the numbers of `attributes` over as `double`, so a long decimal can arrive already
+  rounded. Pass exact numbers as strings.
+- `tenavu.correlation_id` is not masked (the contract), and Mule can take it from a caller's
+  header: do not accept personal data there.
+- `trace_id` and `span_id` are not written: no supported way to read them on 4.9 was found.
+- Once the parameters are evaluated, logging does not fail the flow. An expression that fails or
+  cannot be coerced is a Mule error of the flow, as anywhere.
+- The operations run on Mule's default thread type for them (CPU light), reading included.
+- The platform or the application's `log4j2.xml` may add text around the line.
+- The XML schema also lists a `tenavu-log:config` element, which the Java SDK adds to every
+  extension without a configuration. Nothing refers to it; do not declare it.
+
+## Verified runtimes
+
+| Runtime | How |
+|---|---|
+| Mule CE 4.9.0, Java 17 | `mvn clean verify`: MUnit and the applications of `src/it` |
+
+Not verified: Mule EE, CloudHub 2.0, any later runtime, and a real secure properties file
+(`src/it/secure-key` needs MULE_EE). The company-jar mechanism uses an internal runtime API
+([ADR 1](docs/adr/0001-policy-on-the-classpath.md)), so check it on each new runtime version.
 
 ## The data policy engine
 
-Package `com.tenavu.log.policy`. It implements contract section 2.
+Package `com.tenavu.log.policy`. It implements contract section 2, and the operations call it.
 
 ```java
 // Load once. A PolicyException must stop the deployment.
@@ -73,10 +180,22 @@ Also in this engine:
 
 ## Build
 
-Java 17 and Maven 3.9.
+Java 17 and Maven 3.9. Public repositories only (Maven Central and MuleSoft's releases).
 
 ```bash
 mvn clean verify
+```
+
+It runs, in order: the JUnit tests, the MUnit suites of `src/test/munit` on Mule CE, the checks of
+the generated schema and of every line the suites wrote (`SchemaIT`, `EmittedLineIT`), and the
+applications of `src/it` against the installed connector (it installs the snapshot, and the
+applications of `src/it`, into the local repository).
+
+`src/it/secure-key` needs MULE_EE, whose runtime comes from MuleSoft's private repository. With
+credentials for it in the Maven settings (server id `mule-ee`):
+
+```bash
+mvn clean verify -Pee-it
 ```
 
 The files copied from `tenavu-contract` (the `uk` pack, schemas, masking and pack vectors) are pinned to
