@@ -5,10 +5,10 @@
 
 ## 2. Company packs
 
-- [ ] 2.1 Reject `detectors` in a listed company pack and remove the reader's detector checks. `PolicyLoadingTest.validFilesPassBothTheLoaderAndTheSchema` then loads a names-only company pack and gives a `uk`-named pack with detectors to the schema only. "Company pack with a pattern", "Empty detectors", "Unlisted pack with a pattern": `PolicyLoadingTest` (unit).
-- [ ] 2.2 "Company pack": `PolicyLayersTest` (unit), names only. "Pack not turned on": `ContractVectorsTest`.
-- [ ] 2.3 Move `Repetitions` to the tests, with both pattern lists of `PolicyLoadingTest` (unbounded and bounded) calling it directly. "Unbounded repetition in a shipped pack", "Unbounded back reference", "Comments mode": `ShippedPackTest` (unit), which also runs it over the shipped pack.
-- [ ] 2.4 "Company pack without a hyphen", "Unlisted pack without a hyphen": the existing `PolicyLoadingTest` tests still pass (unit).
+- [ ] 2.1 Reject `detectors` in a listed company pack; remove the malformed-detector rows of `invalidPacks` and the `regex: '('` case (with its javadoc), which the new rule makes meaningless. `PolicyLoadingTest.validFilesPassBothTheLoaderAndTheSchema` then loads a names-only company pack and gives a `uk`-named pack with detectors to the schema only. "Company pack with a pattern", "Empty detectors", "Unlisted pack with a pattern": `PolicyLoadingTest` (unit).
+- [ ] 2.2 `ACME_PACK` of `PolicyLayersTest` becomes names only. "Company pack", "Company rules beside uk": `PolicyLayersTest` (unit). "Pack not turned on": `ContractVectorsTest`.
+- [ ] 2.3 Move both pattern lists (unbounded and bounded) from `PolicyLoadingTest` to a new `ShippedPackTest`, calling `Repetitions` directly. "Unbounded repetition in a shipped pack", "Unbounded back reference", "Comments mode": `ShippedPackTest` (unit), which also runs the check over every pattern of the shipped pack; loading it is covered by `ContractVectorsTest`.
+- [ ] 2.4 "Company pack without a hyphen": `PolicyLoadingTest` and `PolicyLayersTest`; "Unlisted pack without a hyphen": `PolicyLayersTest`; the existing tests still pass (unit).
 
 ## 3. Attributes
 
@@ -18,5 +18,5 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 README (contract link, company packs, limits) , `docs/architecture.md`, and the contract heading cited by ADR 3 and the `PolicyLoader` javadoc. Verify: no `5a53061`, `severity_*`, `service.*` or "Country packs" claim is left in them, and the README no longer calls key collisions open nor tells readers to review company patterns.
+- [ ] 4.1 README (contract link, company packs, limits) , `docs/architecture.md`, and the contract heading cited by ADR 3, the `PolicyLoader` javadoc and the header of `PolicyLayersTest`. Verify: no `5a53061`, `severity_*`, `service.*` or "Country packs" claim is left in them, and the README no longer calls key collisions open nor tells readers to review company patterns.
 - [ ] 4.2 `mvn clean verify` and `openspec validate --all --strict` pass.
