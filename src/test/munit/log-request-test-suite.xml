@@ -24,7 +24,7 @@
   <!-- vars.events: the events whose otel.event.name starts with vars.marker. -->
   <sub-flow name="find-events">
     <set-variable variableName="events" doc:name="Read the events of this test"
-      value='#[output application/java --- (readUrl("file://" ++ p("tenavu.log.lines"), "text/plain") splitBy "\n") filter ((line) -> line contains ("\"otel.event.name\":\"" ++ vars.marker)) map ((line) -> read(line, "application/json"))]'/>
+      value='#[output application/java --- (readUrl("file://" ++ p("tenavu.log.lines"), "text/plain") splitBy "\n") filter ((line) -> line contains ("\"otel.event.name\":\"" ++ vars.marker ++ "\"")) map ((line) -> read(line, "application/json"))]'/>
   </sub-flow>
 
   <munit:test name="successful-call" description="Successful call">

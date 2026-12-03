@@ -24,6 +24,9 @@ parameters for the end event (nothing needed them yet) and `WARN` for a failure.
 
 - The events cannot hold anything of the response: the parameters are evaluated before it exists.
 - An error the flow handles later is still an `ERROR` event.
+- The `AFTER_REQUEST` event is built and masked in the completion of the call, on whatever
+  thread that is: with a non-blocking connector, not necessarily the flow's own (ADR 2 masks in
+  the calling thread).
 - Mule gives the scope a `target`; with it, variables set inside the scope are lost.
 - The runtime's error class is internal; only its public `MuleException` interface is used, and
   MUnit covers it on each runtime tested.

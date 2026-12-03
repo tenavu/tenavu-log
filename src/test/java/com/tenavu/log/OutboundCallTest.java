@@ -164,6 +164,16 @@ class OutboundCallTest {
   }
 
   @Test
+  @DisplayName("Caller's fields: a map the call changes does not change the end event")
+  void theCallChangesTheMap() {
+    Map<String, Object> attributes = new LinkedHashMap<>(Map.of("com.acme.value", "before"));
+    Lines lines = new Lines();
+    call("c-1", lines, attributes).run(chain(() -> attributes.put("com.acme.value", "after"), null), new Ending());
+    assertEquals("before", lines.event(0).get("com.acme.value").asText());
+    assertEquals("before", lines.event(1).get("com.acme.value").asText());
+  }
+
+  @Test
   @DisplayName("Error without a Mule type")
   void errorWithoutAMuleType() {
     Lines lines = new Lines();
