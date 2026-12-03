@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.mule.runtime.api.streaming.CursorProvider;
 import org.mule.runtime.api.streaming.bytes.CursorStream;
 import org.mule.runtime.api.streaming.bytes.CursorStreamProvider;
+import org.mule.runtime.api.streaming.bytes.CursorStreamProvider;
 
 class LogEventTest {
 
@@ -415,6 +416,41 @@ class LogEventTest {
       // Not parsed: an event with the parsed object would have been dropped, not redacted.
       assertFalse(log(call).has("tenavu.truncated"));
     }
+  }
+
+  @Test
+  @DisplayName("Two megabytes: a repeatable stream is not parsed either, and is put back")
+  void twoMegabytesOfStream() {
+    byte[] bytes = ("{\"note\":\"" + "x".repeat(2 * 1024 * 1024) + "\"}").getBytes(StandardCharsets.UTF_8);
+    Cursor cursor = new Cursor(bytes);
+    CursorStreamProvider provider = new CursorStreamProvider() {
+      @Override
+      public CursorStream openCursor() {
+        return new Cursor(bytes);
+      }
+
+      @Override
+      public void close() {
+      }
+
+      @Override
+      public void releaseResources() {
+      }
+
+      @Override
+      public boolean isClosed() {
+        return false;
+      }
+    };
+    for (Object value : new Object[] {cursor, provider}) {
+      Call call = new Call();
+      call.content = source(value, "text/plain");
+      warnings.clear();
+      assertEquals("[REDACTED]", log(call).get("tenavu.content").asText());
+      assertEquals(1, warnings.size());
+      assertTrue(warnings.get(0).startsWith("content|too-large|content is over 1 MiB"), warnings.get(0));
+    }
+    assertEquals(0, cursor.getPosition());
   }
 
   @Test

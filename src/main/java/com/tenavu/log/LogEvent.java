@@ -10,6 +10,7 @@ package com.tenavu.log;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.StreamWriteFeature;
+import com.fasterxml.jackson.core.util.JsonRecyclerPools;
 
 import com.tenavu.log.policy.DataPolicy;
 import com.tenavu.log.policy.Masked;
@@ -61,8 +62,12 @@ final class LogEvent {
   private static final Pattern NAME_SEGMENT = Pattern.compile("[a-z0-9_]+");
   private static final DateTimeFormatter TIMESTAMP =
       DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
-  private static final JsonFactory JSON =
-      JsonFactory.builder().enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN).build();
+  // No buffer recycling: Jackson's default keeps buffers on the runtime's shared threads,
+  // which would hold this application's classes after a redeploy.
+  private static final JsonFactory JSON = JsonFactory.builder()
+      .enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN)
+      .recyclerPool(JsonRecyclerPools.nonRecyclingPool())
+      .build();
 
   /** What the application and the Mule event say, whatever the parameters are. */
   record Context(String serviceName, String serviceVersion, String environment,

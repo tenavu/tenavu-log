@@ -175,6 +175,36 @@
           </archive>
         </configuration>
       </plugin>
+      <!--
+        The suites append to these files; without deleting them first, a build without "clean"
+        would let EmittedLineIT pass on the lines of an earlier run.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-clean-plugin</artifactId>
+        <version>3.4.1</version>
+        <executions>
+          <execution>
+            <id>delete-previous-lines</id>
+            <phase>process-test-resources</phase>
+            <goals>
+              <goal>clean</goal>
+            </goals>
+            <configuration>
+              <excludeDefaultDirectories>true</excludeDefaultDirectories>
+              <filesets>
+                <fileset>
+                  <directory>${project.build.directory}</directory>
+                  <includes>
+                    <include>tenavu-log-lines.log</include>
+                    <include>tenavu-warnings.log</include>
+                  </includes>
+                </fileset>
+              </filesets>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <!-- Without this copy the build is green and runs no suite at all (measured). -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

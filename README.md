@@ -98,7 +98,8 @@ was loaded, or that none was found.
 - `trace_id` and `span_id` are not written: no supported way to read them on 4.9 was found.
 - Once the parameters are evaluated, logging does not fail the flow. An expression that fails or
   cannot be coerced is a Mule error of the flow, as anywhere.
-- The operations run on Mule's default thread type for them (CPU light), reading included.
+- The operations run on Mule's default thread type for them (CPU light), reading included: an
+  input close to 1 MiB takes tens of milliseconds of that thread (estimated from ADR 2).
 - The platform or the application's `log4j2.xml` may add text around the line.
 - The XML schema also lists a `tenavu-log:config` element, which the Java SDK adds to every
   extension without a configuration. Nothing refers to it; do not declare it.
